@@ -259,7 +259,6 @@ contains
     cc%resp      = 0.0
     cc%resl      = 0.0
     cc%resr      = 0.0
-    cc%resg      = 0.0
     cc%transp    = 0.0
     cc%dailyWdmd = 0.0
     cc%dailyTrsp = 0.0

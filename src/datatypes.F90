@@ -460,7 +460,7 @@ module datatypes
     real :: H_stem ! Stem capacitance, kgH2O MPa-1 (per tree)
     real :: W_lf ! Leaf water content, kgH2O (per tree)
     real :: W_sw   ! Stem water content, kgH2O (per tree)
-    real :: W_hw   ! water storage in heartwood, just for balance counting.
+    real :: W_hw = 0.0 ! water storage in heartwood, just for balance counting.
     real :: Wmax_l ! Leaf max water content, kgH2O (per tree)
     real :: Wmax_s ! Stem max water content, kgH2O (per tree)
     real :: Wmin_l ! Leaf min water content, kgH2O (per tree)
@@ -493,7 +493,7 @@ module datatypes
     real :: annualGPP       ! C flux/tree
     real :: annualNPP
     real :: annualResp
-    real :: CO2_c ! ppm
+    real :: CO2_c = 400.0 ! ppm, set from the tile daily in vegn_age
     real(8) :: dailyNup
     real(8) :: NfixDaily= 0.0
     real(8) :: NfixedYr = 0.0  ! annual N fixation per unit crown area

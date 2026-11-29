@@ -133,6 +133,7 @@ subroutine vegn_photosynthesis(forcing, vegn)
   real :: wd, transp   ! mol H2O per m2 of leaf per second
   real :: wd1          ! kg H2O per tree per time step
   real :: f_light(CLmax) ! Fraction of total light over each layer
+  real :: fgap           ! gap fraction of a crown layer, 0~1
   integer :: i, layer, nlayers, ncoh
 
   ncoh = vegn%n_cohorts
@@ -153,7 +154,9 @@ subroutine vegn_photosynthesis(forcing, vegn)
   f_light = 0.0
   f_light(1) = 1.0
   do i = 2, nlayers
-    f_light(i) = f_light(i-1) * (exp(-vegn%kp(i-1) * vegn%LAI_L(i-1)) + vegn%f_gap(i-1))
+    ! All light passes through the gaps; the rest is attenuated by leaves
+    fgap = min(max(vegn%f_gap(i-1), 0.0), 1.0)
+    f_light(i) = f_light(i-1) * (fgap + (1.0 - fgap) * exp(-vegn%kp(i-1) * vegn%LAI_L(i-1)))
   end do
 
   ! ---- Photosynthesis loop across cohorts -----------------------------
@@ -262,7 +265,6 @@ subroutine gs_Leuning(rad_top, rad_net, tl, ea, lai, &
   real :: Resp
 
   ! conductance related
-  real :: gs
   real :: b
   real :: ds              ! humidity deficit, kg/kg
   real :: hl              ! saturated specific humidity at leaf temp, kg/kg
@@ -294,8 +296,8 @@ subroutine gs_Leuning(rad_top, rad_net, tl, ea, lai, &
   kappa_eff = max(kappa, ext_min)
 
   ! Convert Solar influx from W/(m^2) to mol_of_quanta/(m^2 s) PAR
-  light_top = rad_top * rad_phot ! for lai_eq
-  par_net   = rad_net * rad_phot ! for leaf photosynthesis rate
+  light_top = rad_top * rad_phot ! for the light_crit check
+  par_net   = rad_net * rad_phot ! for lai_eq and leaf photosynthesis rate
 
   ! Humidity deficit, kg/kg
   call qscomp(tl, p_surf, hl)
@@ -371,16 +373,18 @@ subroutine gs_Leuning(rad_top, rad_net, tl, ea, lai, &
           if (ci > capgam) then
              vm_eff = vm * min(1.0, 18000.0 * ci)
 
-             ! lai_eq = -log(vm_eff/(sp%alpha_ps*light_top))/kappa
-             arg = vm_eff / max(sp%alpha_ps*light_top, zero_thld)
+             ! Beer's law: light absorbed per unit leaf area at depth L is
+             ! kappa*par_net*exp(-kappa*L)
+             ! lai_eq = -log(vm_eff/(sp%alpha_ps*kappa*par_net))/kappa
+             arg = vm_eff / max(sp%alpha_ps*kappa_eff*par_net, zero_thld)
              if (arg > zero_thld) then
                 lai_eq = -log(arg) / kappa_eff
              else
-                lai_eq = 0.0
+                lai_eq = lai ! capacity-limited throughout the canopy
              endif
              lai_eq = min(max(0.0, lai_eq), lai)
 
-             Ag_l  = sp%alpha_ps * par_net * (exp(-lai_eq*kappa_eff) - exp(-lai*kappa_eff)) / kappa_eff
+             Ag_l  = sp%alpha_ps * par_net * (exp(-lai_eq*kappa_eff) - exp(-lai*kappa_eff))
              Ag_rb = vm_eff * lai_eq
 
              Ag = (Ag_l + Ag_rb) / ((1.0+exp(0.4*(5.0-tl+TFREEZE))) &
@@ -404,19 +408,20 @@ subroutine gs_Leuning(rad_top, rad_net, tl, ea, lai, &
           vm_eff = vm * phi_Vm * min(k_ci, 0.5)
 
           if (ci > capgam) then
-             ! lai_eq=-log(vm_eff*(ci+2*capgam)/(ci-capgam)/(sp%alpha_ps*light_top))/kappa
-             arg = vm_eff * (ci + 2.0*capgam) / max((ci - capgam) * sp%alpha_ps * light_top, zero_thld)
-             !(sp%alpha_ps*light_top*kappa) --> (sp%alpha_ps*light_top) ! Yang Qi: no kappa)
+             ! Beer's law: light absorbed per unit leaf area at depth L is
+             ! kappa*par_net*exp(-kappa*L)
+             ! lai_eq=-log(vm_eff*(ci+2*capgam)/(ci-capgam)/(sp%alpha_ps*kappa*par_net))/kappa
+             arg = vm_eff * (ci + 2.0*capgam) / &
+                   max((ci - capgam) * sp%alpha_ps * kappa_eff * par_net, zero_thld)
              if (arg > zero_thld) then
                 lai_eq = -log(arg) / kappa_eff
              else
-                lai_eq = 0.0
+                lai_eq = lai ! capacity-limited throughout the canopy
              endif
              lai_eq = min(max(0.0, lai_eq), lai)
 
              Ag_l  = sp%alpha_ps * (ci-capgam)/(ci+2.0*capgam) * par_net  &
-                   * (exp(-lai_eq*kappa_eff) - exp(-lai*kappa_eff)) / kappa_eff
-                   ! Yang Qi: 1.0-exp(-lai*kappa)) --> kappa (kappa_eff)
+                   * (exp(-lai_eq*kappa_eff) - exp(-lai*kappa_eff))
              Ag_rb = vm_eff * lai_eq
 
              Ag = (Ag_l + Ag_rb) / ((1.0+exp(0.4*(5.0-tl+TFREEZE))) &
@@ -456,10 +461,6 @@ subroutine gs_Leuning(rad_top, rad_net, tl, ea, lai, &
   acl    = -Resp / lai
   transp = min(ws, Ed)   ! mol H2O/(m2 leaf s)
   wd     = Ed
-
-  ! Convert stomatal conductance to m/s (kept local; not returned)
-  gs = gs_w
-  gs = gs * Rgas * Tl / p_surf
 
   ! Error check
   if (ieee_is_nan(transp)) then
@@ -612,7 +613,7 @@ subroutine vegn_respiration(forcing,vegn)
        cc%resl = r_leaf + r_stem ! tree-1 step-1
        cc%resr = r_root          ! tree-1 step-1
        cc%resp = cc%resl + cc%resr + cc%resg/steps_per_day   !kgC tree-1 step-1
-       cc%resp = min(cc%resp,max(0.0,cc%nsc+cc%gpp-cc%resp)) ! Hack, Weng 09/24/2023
+       cc%resp = min(cc%resp,max(0.0,cc%nsc+cc%gpp)) ! cannot exceed available C
        cc%npp  = cc%gpp  - cc%resp ! kgC tree-1 step-1
 
        ! Update NSC
@@ -1083,7 +1084,8 @@ subroutine vegn_growth(vegn)
       cc%OrganC = cc%OrganC + dB
 
       ! Update leaf age (simple mixing)
-      cc%leafage = cc%OrganC(I_LF) / (dB(I_LF) + cc%OrganC(I_LF)) * cc%leafage + 1.0 / 365.0
+      if (dB(I_LF) > zero_thld) cc%leafage = (cc%OrganC(I_LF) - dB(I_LF)) / cc%OrganC(I_LF) * cc%leafage
+      cc%leafage = cc%leafage + 1.0 / 365.0
 
       ! --- Update nitrogen pools ----------------------------------------
       ! Leaf, root, and seed N follow their C/N ratios; sapwood takes the remaining N
@@ -1270,6 +1272,9 @@ subroutine vegn_cohort_update(vegn)
   do i = 1, vegn%n_cohorts
      cc => vegn%cohorts(i)
      associate ( sp => spdata(cc%species) )
+      ! Update leaf area before it is summed into the layer LAI
+       cc%Aleaf    = BL2Aleaf(cc%OrganC(I_LF),cc)
+       cc%Aleafmax = Max(cc%Aleafmax, cc%Aleaf)
       ! update accumulative LAI for each corwn layer
        L = Max(1, Min(cc%layer,CLmax)) ! between 1 ~ CLmax
        vegn%LAI_L(L) = vegn%LAI_L(L) + cc%Aleaf  * cc%nindivs/(1.0-sp%f_cGap)
@@ -1293,9 +1298,7 @@ subroutine vegn_cohort_update(vegn)
      call Update_plant_hydro_vars(cc)
      call Plant_water2psi_exp(cc)
      ! Update leaf variables
-     cc%Aleaf = BL2Aleaf(cc%OrganC(I_LF),cc)
      cc%LAI   = Aleaf2LAI(vegn%CAI_L(cc%layer),cc)
-     cc%Aleafmax = Max(cc%Aleafmax, cc%Aleaf)
   enddo
 end subroutine vegn_cohort_update
 
@@ -1516,12 +1519,15 @@ subroutine setup_seedling(cc,totC,totN)
      ! (0.1 of sapwood) and NSC = NSCmax (see seedling_allocation)
      call seedling_allocation(sp, totC, fSW, fRT)
      cc%OrganC(I_LF) = 0.0
+     cc%Aleaf        = 0.0 ! no leaves: do not inherit from the source cohort
+     cc%LAI          = 0.0
      cc%OrganC(I_RT) = fRT * totC
      cc%OrganC(I_SW) = fSW * totC
      cc%OrganC(I_HW) = 0.0
      cc%OrganC(I_SD) = 0.0
      cc%nsc    = totC - cc%OrganC(I_SW) -cc%OrganC(I_RT) ! = NSCmax
      cc%facuC  = 0.0 ! totC includes facuC
+     cc%resg   = 0.0 ! no growth respiration inherited from the source cohort
      ! Nitrogen pools
      do i = I_LF, I_SD ! leaf, root, sapwood, heartwood, seed
         cc%OrganN(i) = cc%OrganC(i)/sp%CN0(i)
@@ -1936,6 +1942,7 @@ real function mortality_rate(cc) result(mu) ! per year
     ! Background mortality rate
     mu_bg = Min(0.5, sp%mu0_topL * (f_D + f_L*f_S)) ! per year
 
+    mu_hydro = 0.0 ! no drought mortality unless calculated below
 #ifdef Hydro_test
     ! Trunk hydraulic failure probability
     mu_hydro = exp(-sp%s_hu * (1.0 - min(1.,cc%treeHU/cc%treeW0)))
@@ -2934,6 +2941,7 @@ subroutine reset_grass_cohorts(vegn, DoReset)
   integer :: ifirst(0:MSPECIES)  ! cohort holding the pooled species
   integer :: status0
   integer :: i, isp
+  real    :: Wold, Wnew ! plant water of a species before and after the reset, kg m-2
 
   spC(:) = 0.0; spN(:) = 0.0; ifirst(:) = 0
   do i = 1, vegn%n_cohorts
@@ -2967,6 +2975,13 @@ subroutine reset_grass_cohorts(vegn, DoReset)
       ! Number of seedlings is defined by available C and s0_plant
       nindivs  = min(GrassMax, spC(isp) / sp%s0_plant)
       if (nindivs > zero_thld) then
+        ! Water held by the cohorts being reset
+        Wold = 0.0
+        do i = 1, vegn%n_cohorts
+          if (DoReset(i) .and. vegn%cohorts(i)%species == isp) &
+            Wold = Wold + vegn%cohorts(i)%nindivs *                         &
+              (vegn%cohorts(i)%W_lf + vegn%cohorts(i)%W_sw + vegn%cohorts(i)%W_hw)
+        enddo
         cc => vegn%cohorts(ifirst(isp))
         ! Remove the other cohorts of this species
         do i = 1, vegn%n_cohorts
@@ -2981,6 +2996,9 @@ subroutine reset_grass_cohorts(vegn, DoReset)
         totC = sp%s0_plant
         totN = spN(isp) / nindivs
         call setup_seedling(cc, totC, totN)
+        ! Old plant water goes to the first soil layer, minus what the seedlings hold
+        Wnew = nindivs * (cc%W_lf + cc%W_sw + cc%W_hw)
+        vegn%wcl(1) = vegn%wcl(1) + (Wold - Wnew)/(thksl(1)*1000.0)
         ! Leaf on at the start of a growing season; otherwise keep the old status
         if (cc%firstday) then
           cc%status = LEAF_ON
@@ -3040,6 +3058,7 @@ subroutine merge_cohorts(c1, c2) ! Put c1 into c2
   c2%OrganC(I_HW) = x1 * c1%OrganC(I_HW) + x2 * c2%OrganC(I_HW)
   c2%OrganC(I_SD) = x1 * c1%OrganC(I_SD) + x2 * c2%OrganC(I_SD)
   c2%nsc   = x1 * c1%nsc   + x2 * c2%nsc
+  c2%resg  = x1 * c1%resg  + x2 * c2%resg ! growth respiration not yet paid
 
   !  Nitrogen
   c2%OrganN(I_LF) = x1 * c1%OrganN(I_LF) + x2 * c2%OrganN(I_LF)
@@ -3056,8 +3075,16 @@ subroutine merge_cohorts(c1, c2) ! Put c1 into c2
 
   ! Allometry recalculation
   btot = c2%OrganC(I_SW) + c2%OrganC(I_HW)
-  call BM2Architecture(c2, btot)
-  call update_max_LFR_NSN(c2)
+  if (btot > 0.0) then
+    call BM2Architecture(c2, btot)
+  else
+    ! No stem carbon (e.g., dormant grasses): allometry would give a zero size,
+    ! so use the density-weighted size of the two cohorts
+    c2%DBH    = x1 * c1%DBH    + x2 * c2%DBH
+    c2%height = x1 * c1%height + x2 * c2%height
+    c2%Acrown = x1 * c1%Acrown + x2 * c2%Acrown
+  endif
+  call update_max_LFR_NSN(c2) ! bl_max, br_max, NSCmax, NSNmax from Acrown
   call Update_plant_hydro_vars(c2)
   ! Conserve water after allometry change: excess leaf water flows back to stem
   if (c2%W_lf > c2%Wmax_l) then
@@ -3339,7 +3366,7 @@ subroutine vegn_species_recovery (vegn)
 
   ! ---- local vars
   type(cohort_type), pointer :: cc ! parent and child cohort pointers
-  integer,dimension(16) :: initialPFTs, currPFTs, missingPFTs
+  integer,dimension(MSPECIES) :: initialPFTs, currPFTs, missingPFTs
   real :: addedC, addedN ! seed pool of productible PFTs
   real :: totC, totN
   integer :: newcohorts, matchflag
@@ -3430,6 +3457,9 @@ subroutine vegn_species_recovery (vegn)
                totC = IndividualTotC(cc)
                totN = TreeTotalN(cc) ! includes seedN, consistent with totC
                call setup_seedling(cc,totC,totN)
+               ! Take water from the second soil layer, as in reproduction
+               vegn%wcl(2) = Max(0.0, vegn%wcl(2) - &
+                 cc%nindivs*(cc%W_lf+cc%W_sw+cc%W_hw)/(thksl(2)*1000.0))
                exit
             endif
         enddo
