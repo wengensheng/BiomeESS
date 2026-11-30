@@ -207,7 +207,7 @@ UpperLon = 720, !  209,
 LowerLat = 61,  ! 247, ! 252: Tennessee, Las Vegas. Grid No. through latitude (-89.75 ~ 89.75)
 UpperLat = 320, ! 247,252
 yr_start = 1901, ! 2010, ! Data start year of netCDF files
-yr_end   = 2025, ! 1920, ! 2011, ! Data end year
+yr_end   = 1920, ! 2025, ! 2011, ! Data end year
 grid_No1 = StartGrid, ! 1,
 grid_No2 = EndGrid,   ! 56395, ! Maximum grids in the vegetated land
 StepLatLon = ResGrid
@@ -234,24 +234,24 @@ TcrC3C4 = 0.0,    ! degree C, C4 vs C3 grasses
 ! Model run
 input_path  = './input/',   ! For site run forcing data only
 output_path = 'DirResults/', ! './output/',
-runID       = 'ESSPT_', ! Output file name
+runID       = 'DBEN_', ! Output file name
 climfile    = 'ORNL_forcing.txt', ! 'BCI_forcing.csv' !
 Sc_prcp     = 1.0, ! 0.5 ! 0.25, ! 1/4 rainfall
 Sc_dT       = 0.0, ! degree C
 CO2_c       = 370.0, ! 570.0, ! ppm, The year of 2000
-model_run_years = 125, ! 900, ! 1190, !  1790,   ! 890, 
+model_run_years = 900, ! 125, ! 1190, !  1790,   ! 890, 
 ! --- For HistCO2
 CO2_yr0  = 1901,   ! CO2 history start year, Minimum 1700
-CO2_yr1  = 2025,   ! 1901,   ! CO2 history end year, Maximum 2025
+CO2_yr1  = 1901,   ! 2025,   ! CO2 history end year, Maximum 2025
 post_yrs = 0,    ! Model run after CO2 end year
 CO2_mp   = 1.0,    ! CO2 increase rate multiplier
 CO2Tag   = 'aCO2', ! Use CO2_Future
 ! Checkpoint/restart
-do_restart_write = .False., ! .True. ! Set to .True. to save state at end of run
-do_restart_read  = .True.,  ! .False., ! Set to .True. to resume from a previous run
+do_restart_write = .True.,  ! .False., ! Set to .True. to save state at end of run
+do_restart_read  = .False., ! .True.,  ! Set to .True. to resume from a previous run
 ! ! 'DirRestart/BiomeE_restart.bin',
 restart_file  = 'BiomeE_restart.bin',
-restart_rpath = '/media/eweng/HD2/weng/GlobalESSPFTs/Simulations/Restart_N2gCO21901/',
+restart_rpath = '/media/eweng/HD2/weng/GlobalESSPFTs/Simulations/DBEN_EQ1901/',
 restart_wpath = 'DirRestart/',
 
 outputhourly    = .False., ! .True.

@@ -14,6 +14,7 @@ import  os
 import sys
 from datetime import datetime
 import gzip
+import re
 import csv
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -90,7 +91,6 @@ subfolder = ['Ecosystem','Cohort']
 
 N_pfts   = 8 # total PFTs at one site, 4
 N_Layers = 3
-Npre     = 6
 N_gridV  = 0 # 58 # added two more N losses and CH4, 55 # 54, added YealryTmp, 11/23/2025
 totYrs   = 0 # Will be updated by reading an ecosystem data file
 
@@ -105,7 +105,7 @@ def read_yearly_csv(fname_gz, ncols):
 #%% --------------------- Check the files ---------------------
 # 'eCO2' # 'N2g1123' #  'N3g1121' # 'N3gLowNfx' # 'N3gTr10' # 'Ndps3g'
 # 'N4g1128' #  'Warming2C' # '0.5LonLat_N2g1125'
-expID = 'N2gCO2_2025' # 'N2gCO21901' # 'N2gLowNout' 
+expID = 'DBEN_EQ1901' # 'N2gCO2_2025' # 'N2gCO21901' # 'N2gLowNout' 
 # 'BaseN2gThnG' # 'N3gWmu0Low' # 'TmIgnN3g' # 'MI0Fr2N3g' 
 #Resolution = 1 #Grids selected
 # /media/eweng/HD2/weng/GlobalESSPFTs/Simulations/N2gCO21901/Run_N2gCO21901
@@ -139,8 +139,11 @@ maxLon = -1
 minLon = 999
 for ifile in range(N_files):
     # Read the file names to get Lat and Lon
-    grid_str = ecofiles[ifile][Npre:Npre+6]
-    iLonLat = int(grid_str)
+    # File names look like <prefix>_<6-digit grid ID>_Ecosystem_yearly.csv.gz; the prefix length is arbitrary
+    mt = re.search(r'_(\d{6})_', ecofiles[ifile])
+    if mt is None:
+        sys.exit(f"Cannot find a 6-digit grid ID in file name: {ecofiles[ifile]}")
+    iLonLat = int(mt.group(1))
     GridID[ifile]  = iLonLat
     #print (iLonLat)
     iLon = int(iLonLat/1000)
