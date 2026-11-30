@@ -1662,7 +1662,7 @@ subroutine vegn_fire (vegn, deltat)
   type(cohort_type), pointer :: cc => null()
 
   ! -- fire ignition and severity
-  logical :: Fire_ON
+  logical :: Fire_ON, Fire_WD ! Fire happens or not; Woody fire or not
   real :: P_ET, Frisk      ! P_ET: ratio of P to ET, for calculating environmental fire risk (Frisk)
   real :: P_Ign, r_Ign     ! Probability of ignition, and a random number for fire occurence
   real :: Ign_G0, Ign_W0   ! Grass and wood ignition probability
@@ -1715,20 +1715,25 @@ subroutine vegn_fire (vegn, deltat)
 
   ! Turn fire ON with a stochastic number
   CALL RANDOM_NUMBER(r_Ign)
-  Fire_ON = r_Ign < P_Ign
+  Fire_ON = r_Ign < P_Ign          ! Fire happens
+  Fire_WD = r_Ign < flmb_W * Frisk ! Woody plant fire (canopy fire)
 
   ! ------- 3rd: fire impacts on cohorts and soil --------------
   s_fireG = 0.0; s_fireW = 0.0
   if(Fire_ON) then
-    ! Woody fire severity (s_fireW) is stochastic
-    CALL RANDOM_NUMBER(r_WoodyS)
-    r_WoodyS = 0.2 + 0.8 * r_WoodyS ! or r_WoodyS = 0.2 + 0.6 * r_WoodyS
-    s_fireW = s0_max * MERGE(1.0, r_WoodyS, Do_FixedFireS)
-
+    ! Grasses always start fires when Fire ON
     ! Grass fire severity (s_fireG), defined as a function of grass biomass
     ! Fire should have higher serverity and kills more shrubs at higher grass biomass. 
     ! Extreme droughts can lead to expansion of shrubs. (05/01/2024, Kelvin) 
     s_fireG = min(1.0, (vegn%GrassBM / FSBM0)**2) ! grass fire severity if it happens
+
+    ! Woody plants start fires only when Fire_WD
+    ! Woddy fire severity (s_fireW) is stochastic
+    if(Fire_WD) then
+      CALL RANDOM_NUMBER(r_WoodyS)
+      r_WoodyS = 0.2 + 0.8 * r_WoodyS ! or r_WoodyS = 0.2 + 0.6 * r_WoodyS
+      s_fireW = s0_max * MERGE(1.0, r_WoodyS, Do_FixedFireS)
+    endif
 
     ! Go through each cohort
     Cfire = 0.0; Cfast = 0.0; Cslow = 0.0
@@ -1739,7 +1744,7 @@ subroutine vegn_fire (vegn, deltat)
       associate ( sp => spdata(cc%species))
       
       if(sp%lifeform > 0) then  ! Impact of fires on woody plants (how fires kill woody plants)
-        if(r_Ign < flmb_W * Frisk) then   ! tree canopy fire on themselves
+        if(Fire_WD) then   ! tree canopy fire on themselves
           p_fire = min(1.0, 1.25 * f_wood) * s_fireW
         else                              ! grass fire impacts on woody plants
           s_Tree = exp(-r_BK0 * f_bk*cc%dbh) ! (1. - cc%D_bark/(cc%D_bark+D_BK0)) ! tree's sensitivity 
