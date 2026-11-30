@@ -164,9 +164,13 @@ module io_mod
 
 #ifdef FACE_run
     integer, parameter :: niterms=26 ! 30 columns in FACEMDS-2
+    integer, parameter :: iused(8) = [1,3,5,11,15,19,21,22] ! columns used by the model
 #else
     integer, parameter :: niterms=9 ! 9 columns in FACEMDS-1
+    integer, parameter :: iused(9) = [1,2,3,4,5,6,7,8,9]    ! columns used by the model
 #endif
+    character(len=2048) :: line ! one data line of the forcing file
+    integer :: k, lineno, nfilled
 
     integer, allocatable :: HRMIN(:),doy_data(:),year_data(:)
     real,    allocatable :: DTIME(:),hour_data(:),input_data(:,:)
@@ -218,14 +222,46 @@ module io_mod
     nyear = 0 ! the total years of this data file
     dy    = -1  ! Initial value
     yr    = -1
-    do m = 1, totlines
+    nfilled = 0 ! number of missing values filled
 #ifdef FACE_run
-      read(11,*,IOSTAT=istat3)year_data(m),DTIME(m),doy_data(m),HRMIN(m),   &
-      (input_data(n,m),n=1,niterms)
+    lineno  = 2 ! header lines
 #else
-      read(11,*,IOSTAT=istat3)year_data(m),doy_data(m),hour_data(m),   &
-      (input_data(n,m),n=1,niterms)
+    lineno  = 1
 #endif
+    do m = 1, totlines
+      ! Get the next non-blank line
+      do
+        read(11,'(a)',IOSTAT=istat3) line
+        lineno = lineno + 1
+        if(istat3 /= 0 .or. len_trim(line) > 0) exit
+      enddo
+      ! Missing values written as "NA" are treated as -9999
+      do
+        k = index(line,'NA')
+        if(istat3 /= 0 .or. k == 0) exit
+        line = line(:k-1)//'-9999'//line(k+2:)
+      enddo
+      ! Empty fields leave the values unchanged in a list-directed read
+      input_data(:,m) = -9999.0
+      if(istat3 == 0)then
+#ifdef FACE_run
+        read(line,*,IOSTAT=istat3)year_data(m),DTIME(m),doy_data(m),HRMIN(m),   &
+        (input_data(n,m),n=1,niterms)
+#else
+        read(line,*,IOSTAT=istat3)year_data(m),doy_data(m),hour_data(m),   &
+        (input_data(n,m),n=1,niterms)
+#endif
+      endif
+      if(istat3 /= 0)then
+        write(*,'("Error: cannot read line ",I0," of forcing file ",a)') lineno, trim(climfile)
+        write(*,*) trim(line)
+        stop 1
+      endif
+      ! The first line has no previous value to fill from
+      if(m == 1 .and. any(input_data(iused,m) < -900.0))then
+        write(*,'("Error: missing value in the first data line of forcing file ",a)') trim(climfile)
+        stop 1
+      endif
       ! Count days
       if(m > 1) then
         dy = doy_data(m-1)
@@ -237,9 +273,11 @@ module io_mod
       do n=1,niterms
         if(input_data(n,m)<-900.0 .and. m > 1)then
           input_data(n,m) = input_data(n,m-1) ! remove -9999
+          if(any(iused == n)) nfilled = nfilled + 1
         endif
       enddo
     enddo
+    if(nfilled > 0) write(*,'("Missing forcing values filled from the previous step: ",I0)') nfilled
     ! Check fast time step
 #ifdef FACE_run
     step_hour = (HRMIN(2) - HRMIN(1))/60.0
@@ -723,7 +761,7 @@ module io_mod
     'WC1_5','WC2_25','WC3_50','WC4_100','WC5_120',               &
     'N_fxed','N_uptk','Nm_SL','Nm_FR','dNorg','dNgas','dNmin',   &
     'TreeCA','GrassCA','BMgrass','PET','Frisk','Pfire','CH4',    &
-    'HarvC','HarvN'
+    'HarvC','HarvN','TopGCmax','ThinDays','ThinC'
 
 #endif
 
@@ -984,7 +1022,7 @@ module io_mod
         i,cc%species,cc%layer, &
         cc%nindivs*10000,cc%layerfrac,dDBH,cc%dbh,cc%nsc, &
         cc%Atrunk,cc%Asap,cc%Ktrunk,cc%annualGPP,cc%mu,   &
-        cc%annualTrsp/cc%totDemand,cc%treeHU,cc%treeW0
+        cc%w_scale,cc%treeHU,cc%treeW0
 #endif
 
       end associate
@@ -1041,7 +1079,8 @@ module io_mod
       vegn%Nm_Soil*1000,vegn%Nm_Fire*1000,                            &
       vegn%dNorg_Yr*1000, vegn%dNgas_Yr*1000, vegn%dNmin_Yr*1000,     &
       vegn%TreeCA,vegn%GrassCA,vegn%GrassBM,vegn%annualPET,           &
-      vegn%Frisk,vegn%Pfire,vegn%annualCH4,vegn%HarvestC,vegn%HarvestN
+      vegn%Frisk,vegn%Pfire,vegn%annualCH4,vegn%HarvestC,vegn%HarvestN,&
+      vegn%TopGCmax,vegn%ThinDays,vegn%ThinC
       call append_annual_line(fno6, line)
 #endif
     endif

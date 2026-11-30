@@ -134,7 +134,6 @@ module BiomeE_mod
 #ifdef DO_ANIMAL
         call initialize_ani_tile(vegn) ! allocate and init animal cohorts
 #endif
-        call vegn_RelayerCohorts(vegn)
         call Zero_diagnostics(vegn)
         vegn%Tc_pheno = forcingData(1)%Tair
         vegn%tileID = i
@@ -301,7 +300,7 @@ module BiomeE_mod
             write(*,*)"zero cohorts, reset!"
             call reset_vegn_initial(vegn)
           endif
-          call kill_old_grass(vegn)
+          call Remove_old_grasses(vegn)
           !call vegn_gap_fraction_update(vegn) !for CROWN_GAP_FILLING
           call vegn_RelayerCohorts(vegn)
           call vegn_mergecohorts(vegn)

@@ -354,6 +354,12 @@ subroutine SoilWaterDynamics(forcing, vegn)    !outputs
     real :: LayerTot(soil_L) ! potential water uptake, kg H2O s-1 m-2
     real :: fWup(soil_L)     ! fraction to the actual soil water
     real :: totRA(soil_L)            ! Total root area in a soil layer
+    real :: Wdemand  ! water needed to refill plant water pools, kg H2O m-2
+    real :: Wsurplus ! plant water above capacity (e.g., after tissue loss), kg H2O m-2
+    real :: Wnet     ! net water moved from soil to plants, kg H2O m-2
+    real :: Wfree    ! total free soil water, kg H2O m-2
+    real :: fFill    ! fraction of the refill demand that soil water can meet
+    real :: dW_lf, dW_sw ! deficits of leaf and stem water, kg H2O tree-1
     integer :: i,j
 
     ! Calculating soil water availability for transpiration in next step
@@ -397,16 +403,48 @@ subroutine SoilWaterDynamics(forcing, vegn)    !outputs
       cc => vegn%cohorts(j)
       cc%W_supply = sum(cc%WupL(:))
 
-      ! Just fill water for plant water pool (for non-hydro only)
-      cc%W_lf = cc%Wmax_L
-      cc%W_sw = cc%Wmax_s
-
       !------- Error check -----------------
       if(isnan(cc%W_supply))then
         write(*,*)'cc%WupL(:)',cc%WupL(:)
         stop '"cc%WupL" is an NaN'
       endif
     enddo
+
+    ! Refill plant water pools from soil water (for non-hydro only)
+    Wdemand  = 0.0
+    Wsurplus = 0.0
+    do j = 1, vegn%n_cohorts
+      cc => vegn%cohorts(j)
+      dW_lf = cc%Wmax_l - cc%W_lf
+      dW_sw = cc%Wmax_s - cc%W_sw
+      Wdemand  = Wdemand  + (max(0.0, dW_lf) + max(0.0, dW_sw)) * cc%nindivs
+      Wsurplus = Wsurplus - (min(0.0, dW_lf) + min(0.0, dW_sw)) * cc%nindivs
+    enddo
+    ! At most 80% of free water: the other 20% is left for transpiration (see fWup)
+    Wfree = sum(freewater(:))
+    fFill = 1.0
+    if(Wdemand > 0.0) fFill = min(1.0, (0.8*Wfree + Wsurplus)/Wdemand)
+
+    do j = 1, vegn%n_cohorts
+      cc => vegn%cohorts(j)
+      dW_lf = cc%Wmax_l - cc%W_lf
+      dW_sw = cc%Wmax_s - cc%W_sw
+      if(dW_lf > 0.0) dW_lf = fFill * dW_lf
+      if(dW_sw > 0.0) dW_sw = fFill * dW_sw
+      cc%W_lf = cc%W_lf + dW_lf
+      cc%W_sw = cc%W_sw + dW_sw
+    enddo
+
+    ! Take water from soil layers in proportion to their free water;
+    ! a net surplus goes to the first layer
+    Wnet = fFill * Wdemand - Wsurplus
+    if(Wnet > 0.0 .and. Wfree > 0.0)then
+      do i=1, soil_L
+        vegn%wcl(i) = vegn%wcl(i) - Wnet * (freewater(i)/Wfree) / (thksl(i)*1000.0)
+      enddo
+    else
+      vegn%wcl(1) = vegn%wcl(1) - Wnet / (thksl(1)*1000.0)
+    endif
 
   end subroutine SoilWaterSupply
 

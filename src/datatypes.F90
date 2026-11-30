@@ -291,7 +291,6 @@ module datatypes
     real :: Kw_root      ! fine root water conductivity mol m m-2 s−1 Pa−1 !
     real :: root_perm    ! assume it is a fraction of root area active for water flow
     !real :: rho_N_up0   ! maximum N uptake rate
-    !real :: N_roots0    ! root biomass at half of max. N-uptake rate
     real :: R0_Nfix      ! Reference N fixation rate (kgN kgC-1 root)
     !real :: C0_Nfix      ! Carbon cost of N fixation (kgC kgN-1) ! Commented out by Weng, 10/01/2026
     real :: S_facuN      ! Intensity of faculative N fixation, 0~1 fraction of N-deficit C put into facuC
@@ -323,8 +322,7 @@ module datatypes
     real :: phiRL            ! ratio of fine root to leaf area
     real :: phiCSA           ! ratio of sapwood CSA to target leaf area
     real :: tauNSC           ! residence time of C in NSC (to define storage capacity)
-    real :: fNSNmax          ! multiplier for target NSN (NSNmax)
-    real :: fNSCmax          ! multiplier for target NSC (NSCmax)
+    real :: fNCmax           ! multiplier for target NSC and NSN (NSCmax, NSNmax)
     real :: transT           ! Structural transitional time for canopy layer trees
     ! Default C/N ratios
     real :: CN0(N_ORGANS) ! C/N ratios of organs, indexed by I_LF, I_RT, I_SW, I_HW, I_SD
@@ -342,6 +340,7 @@ module datatypes
     real :: AgeRepro     ! the age that can reproduce
     real :: v_seed       ! fracton of G_SF to G_F
     real :: s0_plant     ! size of the seedlings, kgC/indiv
+    real :: f_iniBSW     ! sapwood fraction of a seedling of size s0_plant (derived)
     real :: prob_g       ! seed germination probability
     real :: prob_e       ! seed establishment probability
     real :: mu0_topL     ! yearly mortality rate of canopy layer trees
@@ -461,7 +460,7 @@ module datatypes
     real :: H_stem ! Stem capacitance, kgH2O MPa-1 (per tree)
     real :: W_lf ! Leaf water content, kgH2O (per tree)
     real :: W_sw   ! Stem water content, kgH2O (per tree)
-    real :: W_hw   ! water storage in heartwood, just for balance counting.
+    real :: W_hw = 0.0 ! water storage in heartwood, just for balance counting.
     real :: Wmax_l ! Leaf max water content, kgH2O (per tree)
     real :: Wmax_s ! Stem max water content, kgH2O (per tree)
     real :: Wmin_l ! Leaf min water content, kgH2O (per tree)
@@ -494,7 +493,7 @@ module datatypes
     real :: annualGPP       ! C flux/tree
     real :: annualNPP
     real :: annualResp
-    real :: CO2_c ! ppm
+    real :: CO2_c = 400.0 ! ppm, set from the tile daily in vegn_age
     real(8) :: dailyNup
     real(8) :: NfixDaily= 0.0
     real(8) :: NfixedYr = 0.0  ! annual N fixation per unit crown area
@@ -593,6 +592,10 @@ module datatypes
     real :: YearlyTmp = 0.0 ! Yearly mean air temperature, Celcius degree
     real :: Frisk     = 0.0 ! Probability of climatic fire risk
     real :: Pfire     = 0.0 ! Probability of burning
+    ! Grass thinning diagnostics (yearly)
+    real :: TopGCmax  = 0.0 ! Maximum daily grass CA in the top layer before thinning
+    real :: ThinDays  = 0.0 ! Number of days with grass thinning
+    real :: ThinC     = 0.0 ! Carbon of thinned grasses, kgC m-2 yr-1
 
     ! Harvest carbon and nitrogen
     integer :: HarvYrs  = 0.0 ! Years since last harvest
@@ -737,21 +740,22 @@ module datatypes
 
   ! Growth parameters:
   integer :: MaxGrassLyr = 2  ! Maximal layers that grasses can survive
-  real :: MaxGrassAge = 3.0   ! Maximum grass  age (years)
+  real :: ResetAge   = 0.8    ! Grass age threshold for resetting to seedlings (years)
   real :: MaxGrassCA = 1.2    ! Maximum grass CA in the top layer
+  real :: f_cover    = 0.50   ! Fraction of grass coverage at resetting grass individuals
+  real :: m_rhizome = 2.0     ! multiplier for rhizome C storage of grasses, times NSCmax
   real :: fsc_fine  = 1.0     ! fraction of fast turnover carbon in fine biomass
   real :: fsc_wood  = 0.0     ! fraction of fast turnover carbon in wood biomass
   real :: f_respG   = 0.50    ! respiration cost as a fraction of net growth
   real :: l_fract   = 0.0     ! 0.25  ! 0.5 ! fraction of the carbon retained after leaf drop
   real :: retransN  = 0.0     ! retranslocation coefficient of Nitrogen
-  real :: f_iniBSW  = 0.1     ! 0.01, 0.2
   real :: f_N_add   = 0.02    ! re-fill of N for sapwood
   real :: fLFR_max  = 0.85    ! max allocation to leaves and fine roots each step
   real :: c_LLS     = 28.5714 ! yr/(kg C m-2), 1/LMAs, ! Leaf life span: leafLS = c_LLS * LMA, (LMAs = 0.035., leafLS = 1.0)
   real :: CO2_ref   = 400.0   ! Reference CO2 concentration (ppm) above which Vm is downregulated (gs_leuning)
   real :: k_Vm      = 2.5     ! Vm acclimation: phi = (1+k_Vm)*CO2_ref/(CO2+k_Vm*CO2_ref), capped at 1 (large k_Vm = off)
   real :: rho_N_up0 = 0.1     ! 0.05 ! hourly N uptake rate, fraction of the total mineral N
-  real :: N_roots0  = 0.4     ! root biomass at half max N-uptake rate,kg C m-2
+  real :: TotFR0    = 0.4     ! root biomass at half max N-uptake rate,kg C m-2
   real :: C0_Nfix   = 12.0    ! gC/gN, carbon cost of N fixation, FUN model, Fisher et al. 2010, GBC; Kim
   real :: C0_Nfacu  = 0.0     ! 3.0, Additional C cost for facultative N fixation (gC/gN)
   real :: f_NfixM   = 0.0     ! 0.2, Additional root respiration for N fixers (fraction)
@@ -789,7 +793,7 @@ module datatypes
   real :: FSBM0        = 0.2   ! kgC m-2, grass fire severity parameter, as a function of grass BM
   real :: f_bk         = 0.1105! coefficient of bark thickness, Hoffmann et al. 2012.
   ! shrubs: Y=1.105*X^1.083; trees: Y=0.31*X^1.276 for (Y:mm, X:cm)
-  real :: r_BK0        = -240.0! bark resistance, exponential equation, 120 --> 0.006 m of bark
+  real :: r_BK0        = 240.0! bark resistance, exponential equation, 120 --> 0.006 m of bark
   real :: f_wood_burned= 0.2   ! Burned fraction for woody biomass and structural litter
   real :: f_fine_burned= 0.7   ! Burned fraction for fine litter
 
@@ -831,8 +835,7 @@ module datatypes
   real :: phiRL(0:MSPECIES)   = 3.5 ! ratio of fine root area to leaf area
   real :: phiCSA(0:MSPECIES)  = 0.25E-4 ! ratio of sapwood area to leaf area
   real :: tauNSC(0:MSPECIES)  = 3.0 ! NSC residence time,years
-  real :: fNSNmax(0:MSPECIES) = 5.0 ! multiplier for NSNmax as sum of potential bl and br
-  real :: fNSCmax(0:MSPECIES) = 3.0 ! multiplier for NSCmax as sum of bl_max and br_max
+  real :: fNCmax(0:MSPECIES)  = 3.0 ! multiplier for NSCmax and NSNmax as sum of bl_max and br_max
   real :: transT(0:MSPECIES)  = 3.0 ! Years
   real :: f_cGap(0:MSPECIES)  = 0.1 ! The gaps between trees
   real :: LFR_rate(0:MSPECIES)= 1.0/21.0
@@ -880,7 +883,6 @@ module datatypes
   ! Water Resource Research Vol. 44, W01432, converted to mass units
 
   !real :: rho_N_up0(0:MSPECIES) = 0.5 ! fraction of mineral N per hour
-  !real :: N_roots0(0:MSPECIES) = 0.3 ! kgC m-2
 
   ! Respiration rates
   real :: gamma_L(0:MSPECIES)  = 0.02 !
@@ -1171,13 +1173,14 @@ module datatypes
   LMA,LAImax,Vmax,m_cond,ps_wet,c_LLS,CO2_ref,k_Vm,leaf_size,   &
   ! Wood and root
   rho_wood,rho_FR,root_r,root_zeta,root_perm, Kw_root,          &
-  rho_N_up0, N_roots0,                                          &
+  rho_N_up0, TotFR0,                                            &
   ! Growth, respiration, and nitrogen fixation
-  f_iniBSW, f_respG, LFR_rate, fLFR_max, phiRL, phiCSA,         &
-  tauNSC, fNSCmax, fNSNmax, retransN, f_N_add,                  &
+  f_respG, LFR_rate, fLFR_max, phiRL, phiCSA,                   &
+  fNCmax, tauNSC, retransN, f_N_add,                            &
   transT, l_fract, gamma_L, gamma_LN, gamma_SW, gamma_FR,       &
   R0_Nfix, S_facuN, C0_Nfix, C0_Nfacu, f_NfixM,                 &
-  MaxGrassLyr, MaxGrassAge, MaxGrassCA,                         &
+  ! Grass-specific setting
+  ResetAge, MaxGrassLyr, MaxGrassCA, f_cover, m_rhizome,        &
   ! Phenology
   Tc0_OFF, Tc0_ON, T0_chill, betaON, betaOFF, AWD_crit,         &
   Days_thld, cold_thld, N0_GD,                                  &

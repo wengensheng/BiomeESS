@@ -12,7 +12,7 @@ module model_utils
   public :: Preset_GlobalPFTs, Set_PFTs_from_Data, Assign_Std_Cohorts
   public :: vegn_hourly_sum, vegn_daily_sum, vegn_sum_tile, Zero_diagnostics, Zero_vegn_diagnostics, Zero_cohort_diagnostics
   public :: BM2Architecture, DBH2HT, DBH2CA, DBH2BM, BM2DBH
-  public :: ccNSCmax, ccNSNmax, CA2BLmax, BLmax2BRmax, BL2Aleaf, Aleaf2LAI
+  public :: ccNSCmax, ccNSNmax, CA2BLmax, BLmax2BRmax, BL2Aleaf, Aleaf2LAI, seedling_allocation
   public :: IndividualTotC, TreeTotalN, PatchTotalC, PatchTotalN
   public :: PotentialET, A_function, calc_solarzen, qscomp, esat
   public :: rank_descending
@@ -132,6 +132,7 @@ contains
 
     type(cohort_type),pointer :: cc
     real :: BMG
+    logical :: GrowingSeasaon
     integer :: i
 
     vegn%NSC     = 0.0
@@ -147,6 +148,7 @@ contains
     vegn%LAI    = 0.0
     vegn%CAI    = 0.0
     vegn%ArootL = 0.0
+    GrowingSeasaon = .True.
     do i = 1, vegn%n_cohorts
       cc => vegn%cohorts(i)
       associate ( sp => spdata(cc%species))
@@ -162,10 +164,13 @@ contains
         vegn%W_sw    = vegn%W_sw  + cc%W_sw * cc%nindivs
         vegn%W_hw    = vegn%W_hw  + cc%W_hw * cc%nindivs
         vegn%W_lf    = vegn%W_lf  + cc%W_lf * cc%nindivs
+
+        ! If all top layer cohorts are in growing seasaon
+        if (cc%layer == 1 .and. cc%status /= LEAF_ON ) GrowingSeasaon = .False.
       end associate
     enddo
 
-    if(all(vegn%cohorts(:)%status == LEAF_ON))then
+    if(GrowingSeasaon)then
       vegn%TreeCA  = 0.0
       vegn%GrassCA = 0.0
       BMG          = 0.0
@@ -173,7 +178,7 @@ contains
         cc => vegn%cohorts(i)
         associate ( sp => spdata(cc%species))
           if(sp%lifeform==0) then
-            BMG = BMG + IndividualTotC(cc) * cc%nindivs
+            BMG = BMG + (sum(cc%OrganC(:))-cc%OrganC(2)) * cc%nindivs
             if(cc%layer == 1) vegn%GrassCA = vegn%GrassCA + cc%Acrown*cc%nindivs
           else
             if(cc%layer == 1) vegn%TreeCA  = vegn%TreeCA  + cc%Acrown*cc%nindivs
@@ -237,6 +242,9 @@ contains
     vegn%dNgas_Yr   = 0.0
     vegn%dNmin_Yr   = 0.0
     vegn%GrassBM    = 0.0
+    vegn%TopGCmax   = 0.0
+    vegn%ThinDays   = 0.0
+    vegn%ThinC      = 0.0
     vegn%annualPET  = 0.0
     vegn%YearlyTmp  = 0.0
   end subroutine Zero_vegn_diagnostics
@@ -251,7 +259,6 @@ contains
     cc%resp      = 0.0
     cc%resl      = 0.0
     cc%resr      = 0.0
-    cc%resg      = 0.0
     cc%transp    = 0.0
     cc%dailyWdmd = 0.0
     cc%dailyTrsp = 0.0
@@ -592,8 +599,8 @@ contains
     spdata%LAImax_u = LAImax/3.0
     spdata%LAI_light= LAI_light
     spdata%tauNSC   = tauNSC
-    spdata%fNSCmax  = fNSCmax
-    spdata%fNSNmax  = fNSNmax
+    spdata%fNCmax  = fNCmax
+    spdata%fNCmax  = fNCmax
     spdata%transT   = transT
     spdata%phiRL    = phiRL
     spdata%phiCSA   = phiCSA
@@ -690,6 +697,9 @@ contains
       sp%mu0_topL = 0.048 - 0.024 * R_WD
     endif
     !write(*,'(40(F10.4,","))')sp%kx0,sp%WTC0,sp%CR_Wood,sp%psi50_WD,sp%psi0_WD,sp%Kexp_WD,sp%f_supply,sp%mu0_topL
+
+    ! Sapwood fraction of seedlings of size s0_plant (root = br_max, NSC = NSCmax)
+    call seedling_allocation(sp, sp%s0_plant, sp%f_iniBSW)
 
     ! -------- Check parameter boundaries
     if(sp%lifeform==0)then
@@ -923,7 +933,7 @@ contains
   function IndividualTotC(cc) result (totC)
     real :: totC ! returned value
     type(cohort_type), intent(in) :: cc    ! cohort to update
-    totC = cc%NSC + cc%facuC + cc%OrganC(I_LF) + cc%OrganC(I_SW) + cc%OrganC(I_HW) + cc%OrganC(I_RT) + cc%OrganC(I_SD)
+    totC = cc%NSC + cc%facuC + sum(cc%OrganC(:)) ! + cc%OrganC(I_SW) + cc%OrganC(I_HW) + cc%OrganC(I_RT) + cc%OrganC(I_SD)
   end function
 
   !-------------------------------------------
@@ -1001,11 +1011,54 @@ contains
   end function
 
   !-------------------------------------------
+  subroutine seedling_allocation(sp, totC, fSW, fRT)
+    !@sum Solve the C allocation of a seedling (no leaves, no heartwood) with
+    !@+   total C totC, with a minimal root (fR0 of sapwood) and NSC = NSCmax:
+    !@+     totC = W + fR0*W + NSCmax(W), W: sapwood C
+    !@+   For a seedling (layer = 1, topyear = 0, f_CO2 = 1, see update_max_LFR_NSN):
+    !@+     bl_max = 0.5 * LAImax * LMA * (1-f_cGap) * Acrown
+    !@+     br_max = phiRL * bl_max/(LMA*SRA)
+    !@+     NSCmax = fNCmax * (bl_max + br_max)
+    !@+     Acrown = alphaCA * (W/alphaBM)**(thetaCA/thetaBM)
+    !@+   => totC = (1+fR0)*W + K*W**p, K = fNCmax*(1+r)*a*alphaCA/alphaBM**p
+    !@+      with a = bl_max/Acrown, r = br_max/bl_max, p = thetaCA/thetaBM
+    !@+   The right side increases monotonically with W, so the root is unique.
+    !@+   Roots grow to br_max from NSC at leaf-on (see vegn_growth).
+    type(spec_data_type), intent(in) :: sp
+    real, intent(in)  :: totC          ! total C of the seedling, kgC/indiv
+    real, intent(out) :: fSW           ! sapwood fraction, W/totC
+    real, intent(out), optional :: fRT ! root fraction, fR0*W/totC
+    !------local vars ----------
+    real, parameter :: fR0 = 0.1       ! initial root C as a fraction of sapwood C
+    real :: a, r, K, p, x, W, g, dg, dx
+    integer :: i
+
+    a = 0.5 * sp%LAImax * sp%LMA * (1.0 - sp%f_cGap)
+    r = sp%phiRL / (sp%LMA * sp%SRA)
+    p = sp%thetaCA / sp%thetaBM
+    K = sp%fNCmax * (1.0 + r) * a * sp%alphaCA / sp%alphaBM**p
+    ! Newton's method in x = ln(W): g(x) = (1+fR0)*exp(x) + K*exp(p*x) - totC
+    ! is increasing and convex, so it converges monotonically from x0 = ln(totC)
+    x = log(totC)
+    do i = 1, 50
+      W  = exp(x)
+      g  = (1.0 + fR0) * W + K * W**p - totC
+      dg = (1.0 + fR0) * W + p * K * W**p
+      dx = g / dg
+      x  = x - dx
+      if (abs(dx) < 1.0e-7) exit
+    enddo
+    W   = exp(x)
+    fSW = W / totC
+    if (present(fRT)) fRT = fR0 * fSW
+  end subroutine seedling_allocation
+
+  !-------------------------------------------
   function ccNSCmax(cc) result (NSCmax)
     real :: NSCmax ! returned value, Target NSC
     type(cohort_type), intent(in) :: cc    ! cohort to update
     associate(sp=>spdata(cc%species))
-      NSCmax = sp%fNSCmax * (cc%bl_max + cc%br_max)
+      NSCmax = sp%fNCmax * (cc%bl_max + cc%br_max)
     end associate
   end function
 
@@ -1015,7 +1068,7 @@ contains
     type(cohort_type), intent(in) :: cc    ! cohort to update
 
     associate(sp=>spdata(cc%species))
-      NSNmax = sp%fNSNmax*(cc%bl_max/(sp%CN0(I_LF)*sp%leafLS)+cc%br_max/sp%CN0(I_RT))
+      NSNmax = sp%fNCmax*(cc%bl_max/(sp%CN0(I_LF)*sp%leafLS)+cc%br_max/sp%CN0(I_RT))
     end associate
   end function
 

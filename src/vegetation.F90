@@ -12,7 +12,7 @@ module esdvm
  public :: vegn_CNW_budget_fast,vegn_daily_update, vegn_demographics
  public :: vegn_phenology, vegn_fire, vegn_hydraulic_states, vegn_harvest
  public :: vegn_RelayerCohorts, vegn_mergecohorts,vegn_Remove_empty_cc
- public :: kill_old_grass
+ public :: Remove_old_grasses, reset_old_grasses
 
  !----------- For specific experiments -------------------
  public :: vegn_SingleCohort_annual_update
@@ -133,6 +133,7 @@ subroutine vegn_photosynthesis(forcing, vegn)
   real :: wd, transp   ! mol H2O per m2 of leaf per second
   real :: wd1          ! kg H2O per tree per time step
   real :: f_light(CLmax) ! Fraction of total light over each layer
+  real :: fgap           ! gap fraction of a crown layer, 0~1
   integer :: i, layer, nlayers, ncoh
 
   ncoh = vegn%n_cohorts
@@ -153,7 +154,9 @@ subroutine vegn_photosynthesis(forcing, vegn)
   f_light = 0.0
   f_light(1) = 1.0
   do i = 2, nlayers
-    f_light(i) = f_light(i-1) * (exp(-vegn%kp(i-1) * vegn%LAI_L(i-1)) + vegn%f_gap(i-1))
+    ! All light passes through the gaps; the rest is attenuated by leaves
+    fgap = min(max(vegn%f_gap(i-1), 0.0), 1.0)
+    f_light(i) = f_light(i-1) * (fgap + (1.0 - fgap) * exp(-vegn%kp(i-1) * vegn%LAI_L(i-1)))
   end do
 
   ! ---- Photosynthesis loop across cohorts -----------------------------
@@ -262,7 +265,6 @@ subroutine gs_Leuning(rad_top, rad_net, tl, ea, lai, &
   real :: Resp
 
   ! conductance related
-  real :: gs
   real :: b
   real :: ds              ! humidity deficit, kg/kg
   real :: hl              ! saturated specific humidity at leaf temp, kg/kg
@@ -294,8 +296,8 @@ subroutine gs_Leuning(rad_top, rad_net, tl, ea, lai, &
   kappa_eff = max(kappa, ext_min)
 
   ! Convert Solar influx from W/(m^2) to mol_of_quanta/(m^2 s) PAR
-  light_top = rad_top * rad_phot ! for lai_eq
-  par_net   = rad_net * rad_phot ! for leaf photosynthesis rate
+  light_top = rad_top * rad_phot ! for the light_crit check
+  par_net   = rad_net * rad_phot ! for lai_eq and leaf photosynthesis rate
 
   ! Humidity deficit, kg/kg
   call qscomp(tl, p_surf, hl)
@@ -371,16 +373,18 @@ subroutine gs_Leuning(rad_top, rad_net, tl, ea, lai, &
           if (ci > capgam) then
              vm_eff = vm * min(1.0, 18000.0 * ci)
 
-             ! lai_eq = -log(vm_eff/(sp%alpha_ps*light_top))/kappa
-             arg = vm_eff / max(sp%alpha_ps*light_top, zero_thld)
+             ! Beer's law: light absorbed per unit leaf area at depth L is
+             ! kappa*par_net*exp(-kappa*L)
+             ! lai_eq = -log(vm_eff/(sp%alpha_ps*kappa*par_net))/kappa
+             arg = vm_eff / max(sp%alpha_ps*kappa_eff*par_net, zero_thld)
              if (arg > zero_thld) then
                 lai_eq = -log(arg) / kappa_eff
              else
-                lai_eq = 0.0
+                lai_eq = lai ! capacity-limited throughout the canopy
              endif
              lai_eq = min(max(0.0, lai_eq), lai)
 
-             Ag_l  = sp%alpha_ps * par_net * (exp(-lai_eq*kappa_eff) - exp(-lai*kappa_eff)) / kappa_eff
+             Ag_l  = sp%alpha_ps * par_net * (exp(-lai_eq*kappa_eff) - exp(-lai*kappa_eff))
              Ag_rb = vm_eff * lai_eq
 
              Ag = (Ag_l + Ag_rb) / ((1.0+exp(0.4*(5.0-tl+TFREEZE))) &
@@ -404,19 +408,20 @@ subroutine gs_Leuning(rad_top, rad_net, tl, ea, lai, &
           vm_eff = vm * phi_Vm * min(k_ci, 0.5)
 
           if (ci > capgam) then
-             ! lai_eq=-log(vm_eff*(ci+2*capgam)/(ci-capgam)/(sp%alpha_ps*light_top))/kappa
-             arg = vm_eff * (ci + 2.0*capgam) / max((ci - capgam) * sp%alpha_ps * light_top, zero_thld)
-             !(sp%alpha_ps*light_top*kappa) --> (sp%alpha_ps*light_top) ! Yang Qi: no kappa)
+             ! Beer's law: light absorbed per unit leaf area at depth L is
+             ! kappa*par_net*exp(-kappa*L)
+             ! lai_eq=-log(vm_eff*(ci+2*capgam)/(ci-capgam)/(sp%alpha_ps*kappa*par_net))/kappa
+             arg = vm_eff * (ci + 2.0*capgam) / &
+                   max((ci - capgam) * sp%alpha_ps * kappa_eff * par_net, zero_thld)
              if (arg > zero_thld) then
                 lai_eq = -log(arg) / kappa_eff
              else
-                lai_eq = 0.0
+                lai_eq = lai ! capacity-limited throughout the canopy
              endif
              lai_eq = min(max(0.0, lai_eq), lai)
 
              Ag_l  = sp%alpha_ps * (ci-capgam)/(ci+2.0*capgam) * par_net  &
-                   * (exp(-lai_eq*kappa_eff) - exp(-lai*kappa_eff)) / kappa_eff
-                   ! Yang Qi: 1.0-exp(-lai*kappa)) --> kappa (kappa_eff)
+                   * (exp(-lai_eq*kappa_eff) - exp(-lai*kappa_eff))
              Ag_rb = vm_eff * lai_eq
 
              Ag = (Ag_l + Ag_rb) / ((1.0+exp(0.4*(5.0-tl+TFREEZE))) &
@@ -456,10 +461,6 @@ subroutine gs_Leuning(rad_top, rad_net, tl, ea, lai, &
   acl    = -Resp / lai
   transp = min(ws, Ed)   ! mol H2O/(m2 leaf s)
   wd     = Ed
-
-  ! Convert stomatal conductance to m/s (kept local; not returned)
-  gs = gs_w
-  gs = gs * Rgas * Tl / p_surf
 
   ! Error check
   if (ieee_is_nan(transp)) then
@@ -612,7 +613,7 @@ subroutine vegn_respiration(forcing,vegn)
        cc%resl = r_leaf + r_stem ! tree-1 step-1
        cc%resr = r_root          ! tree-1 step-1
        cc%resp = cc%resl + cc%resr + cc%resg/steps_per_day   !kgC tree-1 step-1
-       cc%resp = min(cc%resp,max(0.0,cc%nsc+cc%gpp-cc%resp)) ! Hack, Weng 09/24/2023
+       cc%resp = min(cc%resp,max(0.0,cc%nsc+cc%gpp)) ! cannot exceed available C
        cc%npp  = cc%gpp  - cc%resp ! kgC tree-1 step-1
 
        ! Update NSC
@@ -704,33 +705,33 @@ subroutine vegn_N_uptake(vegn, tsoil)
   type(cohort_type),pointer :: cc
   real    :: totNup    ! kgN m-2
   real    :: avgNup
-  real    :: rho_N_up,N_roots   ! actual N uptake rate
+  real    :: rho_N_up,TotFR   ! actual N uptake rate
   integer :: i
 
   !! Nitrogen uptake parameter
   ! It considers competition here. How much N one can absorp depends on
   ! how many roots it has and how many roots other individuals have.
-  N_Roots  = 0.0
+  TotFR  = 0.0
   vegn%N_uptake = 0.0
   if(vegn%mineralN > zero_thld)then
      do i = 1, vegn%n_cohorts
         cc => vegn%cohorts(i)
         associate (sp => spdata(cc%species))
         !A scheme for deciduous to get enough N:
-        !cc%NSNmax = sp%fNSNmax*(cc%bl_max/(sp%CN0(I_LF)*sp%leafLS)+cc%br_max/sp%CN0(I_RT))
+        !cc%NSNmax = sp%fNCmax*(cc%bl_max/(sp%CN0(I_LF)*sp%leafLS)+cc%br_max/sp%CN0(I_RT))
         if(cc%NSN < cc%NSNmax) &
-          N_Roots = N_Roots + cc%OrganC(I_RT) * cc%nindivs
+          TotFR = TotFR + cc%OrganC(I_RT) * cc%nindivs
 
         end associate
      enddo
      ! M-M equation for Nitrogen absoption, McMurtrie et al. 2012, Ecology & Evolution
      ! rate at given root biomass and period of time
-     if(N_roots>0.0)then
+     if(TotFR>0.0)then
         ! Add a temperature response equation herefor rho_N_up0 (Zhu Qing 2016)
-        ! rho_N_up = 1.-exp(-rho_N_up0 * N_roots/(N_roots0+N_roots) * hours_per_year * dt_fast_yr) ! rate at given root density and time period
-        rho_N_up = rho_N_up0 * N_roots/(N_roots0+N_roots) * hours_per_year * dt_fast_yr
+        ! rho_N_up = 1.-exp(-rho_N_up0 * TotFR/(TotFR0+TotFR) * hours_per_year * dt_fast_yr) ! rate at given root density and time period
+        rho_N_up = rho_N_up0 * TotFR/(TotFR0+TotFR) * hours_per_year * dt_fast_yr
         totNup = rho_N_up * vegn%mineralN * exp(9000.0 * (1./298.16 - 1./tsoil)) ! kgN m-2 time step-1
-        avgNup = totNup / N_roots ! kgN time step-1 kg roots-1
+        avgNup = totNup / TotFR ! kgN time step-1 kg roots-1
         ! Nitrogen uptaken by each cohort, N_uptake
         vegn%N_uptake = 0.0
         do i = 1, vegn%n_cohorts
@@ -746,7 +747,7 @@ subroutine vegn_N_uptake(vegn, tsoil)
            endif
         enddo
         cc =>null()
-     endif ! N_roots>0
+     endif ! TotFR>0
   endif
 end subroutine vegn_N_uptake
 
@@ -796,10 +797,11 @@ subroutine vegn_phenology(vegn)  ! daily step
 
   ! ---- local vars
   type(cohort_type), pointer :: cc
-  integer :: i
   real    :: gdd_ON, Tc_OFF
-  real    :: totC, totN, ccNSC, ccNSN, nindivs
+  logical :: SpTrig(0:MSPECIES)  ! species starting a growing season today
+  logical :: DoReset(vegn%n_cohorts) ! grass cohorts to be reset today
   logical :: PhenoON, PhenoOFF
+  integer :: i
 
   ! -------------- update vegn GDD and tc_pheno ---------------------------
   vegn%tc_pheno = vegn%tc_pheno * 0.8 + vegn%Tc_daily * 0.2  ! C
@@ -827,6 +829,8 @@ subroutine vegn_phenology(vegn)  ! daily step
 
   ! --------- Change phenology status -------------------------------------
   ! Turn ON the phenology of deciduous species
+  DoReset(:) = .false.  ! vegn%n_cohorts
+  SpTrig(:)  = .false.  ! 0:MSPECIES
   do i = 1, vegn%n_cohorts
     cc => vegn%cohorts(i)
     associate (sp => spdata(cc%species))
@@ -853,24 +857,27 @@ subroutine vegn_phenology(vegn)  ! daily step
           cc%psi_leaf = cc%psi_stem - HT2MPa(cc%height)
         end if
 
-        ! Reset deciduous grasses at the first day of a growing season
-        if (sp%lifeform == 0 .and. (cc%firstday .and. cc%age > 0.5)) then
-          ccNSC = IndividualTotC(cc) * cc%nindivs
-          ccNSN = TreeTotalN(cc) * cc%nindivs
-          nindivs = min(ccNSC / sp%s0_plant, ccNSN / (sp%s0_plant / sp%CN0(I_RT)))
-          if (nindivs > zero_thld) then
-            cc%nindivs = nindivs 
-            totC = ccNSC / cc%nindivs
-            totN = ccNSN / cc%nindivs
-            call setup_seedling(cc, totC, totN)
-          endif
-        end if
+        ! Mark grass species to be reset at the first day of a growing season
+        if (sp%lifeform == 0 .and. cc%firstday .and.              &
+            cc%age >= ResetAge .and. cc%nindivs > zero_thld)  &
+          SpTrig(cc%species) = .true.
       else
         cc%status = LEAF_ON  ! evergreen species
       endif
     end associate
   end do
-  if (any(vegn%cohorts(:)%firstday)) call vegn_RelayerCohorts(vegn)
+
+  ! Pool all the cohorts of the grass species in SpTrig
+  do i = 1, vegn%n_cohorts
+    cc => vegn%cohorts(i)
+    DoReset(i) = SpTrig(cc%species) .and. cc%age >= ResetAge .and. cc%nindivs > zero_thld
+  enddo
+
+  ! ---------- Reset deciduous grasses, pooled by species -------------------
+  if (any(DoReset)) then
+    call reset_grass_cohorts(vegn, DoReset)
+  endif
+  if (any(vegn%cohorts(1:vegn%n_cohorts)%firstday)) call vegn_RelayerCohorts(vegn)
 
   ! ---------- Turn OFF a growing season -----------------------------------
   do i = 1, vegn%n_cohorts
@@ -1077,7 +1084,8 @@ subroutine vegn_growth(vegn)
       cc%OrganC = cc%OrganC + dB
 
       ! Update leaf age (simple mixing)
-      cc%leafage = cc%OrganC(I_LF) / (dB(I_LF) + cc%OrganC(I_LF)) * cc%leafage + 1.0 / 365.0
+      if (dB(I_LF) > zero_thld) cc%leafage = (cc%OrganC(I_LF) - dB(I_LF)) / cc%OrganC(I_LF) * cc%leafage
+      cc%leafage = cc%leafage + 1.0 / 365.0
 
       ! --- Update nitrogen pools ----------------------------------------
       ! Leaf, root, and seed N follow their C/N ratios; sapwood takes the remaining N
@@ -1264,6 +1272,9 @@ subroutine vegn_cohort_update(vegn)
   do i = 1, vegn%n_cohorts
      cc => vegn%cohorts(i)
      associate ( sp => spdata(cc%species) )
+      ! Update leaf area before it is summed into the layer LAI
+       cc%Aleaf    = BL2Aleaf(cc%OrganC(I_LF),cc)
+       cc%Aleafmax = Max(cc%Aleafmax, cc%Aleaf)
       ! update accumulative LAI for each corwn layer
        L = Max(1, Min(cc%layer,CLmax)) ! between 1 ~ CLmax
        vegn%LAI_L(L) = vegn%LAI_L(L) + cc%Aleaf  * cc%nindivs/(1.0-sp%f_cGap)
@@ -1287,49 +1298,52 @@ subroutine vegn_cohort_update(vegn)
      call Update_plant_hydro_vars(cc)
      call Plant_water2psi_exp(cc)
      ! Update leaf variables
-     cc%Aleaf = BL2Aleaf(cc%OrganC(I_LF),cc)
      cc%LAI   = Aleaf2LAI(vegn%CAI_L(cc%layer),cc)
-     cc%Aleafmax = Max(cc%Aleafmax, cc%Aleaf)
   enddo
 end subroutine vegn_cohort_update
 
 !===============================================================================
 subroutine grass_thinning(vegn)
-  ! Kill extra grasses, 12/03/2025
+  ! Kill extra grasses in each canopy layer, 12/03/2025
+  ! Grass crown area (leaf-on grasses) in any layer is limited to MaxGrassCA
   implicit none
   type(vegn_tile_type), intent(inout) :: vegn
 
   ! ---- local vars -------------
   type(cohort_type), pointer :: cc    ! current cohort
-  real :: TopGC, r_rem ! for grass thinning
-  integer :: i
+  real :: GC, r_rem ! grass CA in a layer, fraction to remove
+  integer :: i, j, ly, maxly
 
-  ! Calculate grass CA (TopGC) in the top layer for grass thinning
-  TopGC = 0.0
+  maxly = 1
   do i = 1, vegn%n_cohorts
-      cc => vegn%cohorts(i)
-      if(cc%layer > 1) exit
-      associate ( sp => spdata(cc%species))
-        if(sp%lifeform == 0 .and. cc%layer == 1 .and. cc%status == LEAF_ON) then
-          TopGC = TopGC + cc%Acrown*cc%nindivs
-        endif
-      end associate
+    maxly = max(maxly, vegn%cohorts(i)%layer)
   enddo
 
-  ! Reduce cohort density when TopGC is 0.05 greater than MaxGrassCA
-  if(TopGC > MaxGrassCA + 0.05)then ! 0.05 is used for delaying correction
-    r_rem = 1.0 - MaxGrassCA/TopGC
+  do ly = 1, maxly
+    ! Calculate grass CA (GC) in layer ly
+    GC = 0.0
     do i = 1, vegn%n_cohorts
       cc => vegn%cohorts(i)
-      if(cc%layer > 1) exit
-      associate ( sp => spdata(cc%species))
-      if(sp%lifeform == 0 .and. cc%layer == 1 .and. cc%status == LEAF_ON)then
-        call plant2soil(vegn,cc,r_rem*cc%nindivs)
-        cc%nindivs = (1.0 - r_rem) * cc%nindivs
-      endif
-      end associate
+      if(cc%layer == ly .and. spdata(cc%species)%lifeform == 0 .and. &
+         cc%status == LEAF_ON) GC = GC + cc%Acrown*cc%nindivs
     enddo
-  endif
+    if (ly == 1) vegn%TopGCmax = max(vegn%TopGCmax, GC) ! diagnostics
+
+    ! Reduce cohort density when GC is 0.05 greater than MaxGrassCA
+    if(GC > MaxGrassCA + 0.05)then ! 0.05 is used for delaying correction
+      r_rem = 1.0 - MaxGrassCA/GC
+      if (ly == 1) vegn%ThinDays = vegn%ThinDays + 1.0 ! diagnostics
+      do j = 1, vegn%n_cohorts
+        cc => vegn%cohorts(j)
+        if(cc%layer == ly .and. spdata(cc%species)%lifeform == 0 .and. &
+           cc%status == LEAF_ON)then
+          vegn%ThinC = vegn%ThinC + r_rem*cc%nindivs*IndividualTotC(cc) ! diagnostics
+          call plant2soil(vegn,cc,r_rem*cc%nindivs)
+          cc%nindivs = (1.0 - r_rem) * cc%nindivs
+        endif
+      enddo
+    endif
+  enddo
 end subroutine grass_thinning ! daily
 
 !========================================================================
@@ -1376,12 +1390,11 @@ subroutine vegn_reproduction (vegn)
 
   ! ---- local vars
   type(cohort_type), pointer :: cc ! parent and child cohort pointers
-  type(cohort_type), dimension(:),pointer :: ccold, ccnew   ! pointer to old cohort array
   integer,dimension(MSPECIES) :: reproPFTs
   real,   dimension(MSPECIES) :: seedC, seedN ! seed pool of productible PFTs
   real :: totC,totN  ! the biomass of a new seedling
   integer :: newcohorts, matchflag, nPFTs ! number of new cohorts to be created
-  integer :: nCohorts, istat
+  integer :: n0 ! number of cohorts before reproduction
   integer :: i, k, n  ! cohort indices
 
   ! Looping through all reproducible cohorts and Check if reproduction happens
@@ -1420,20 +1433,18 @@ subroutine vegn_reproduction (vegn)
   ! Generate new cohorts
   newcohorts = nPFTs
   if (newcohorts >= 1) then   ! build new cohorts for seedlings
-     ccold => vegn%cohorts ! keep old cohort information
-     nCohorts = vegn%n_cohorts + newcohorts
-     allocate(ccnew(1:nCohorts), STAT = istat)
-     ccnew(1:vegn%n_cohorts) = ccold(1:vegn%n_cohorts) ! copy old cohort information
-     vegn%cohorts => ccnew
+     ! Make room for the new cohorts (existing cohorts are kept in place)
+     n0 = vegn%n_cohorts
+     call Cohort_reserve(vegn, n0 + newcohorts)
 
      ! set up new cohorts
-     k = vegn%n_cohorts
+     k = n0
      do i = 1, newcohorts
         k = k+1 ! increment new cohort index
         ! Copy old information to new cohort, Weng, 2021-06-02
-        do n =1, vegn%n_cohorts ! go through old cohorts
-          if(reproPFTs(i) == ccold(n)%species)then
-            ccnew(k) = ccold(n) ! Use the information from parent cohort
+        do n =1, n0 ! go through old cohorts
+          if(reproPFTs(i) == vegn%cohorts(n)%species)then
+            vegn%cohorts(k) = vegn%cohorts(n) ! Use the information from parent cohort
             exit
           endif
         enddo
@@ -1478,10 +1489,8 @@ subroutine vegn_reproduction (vegn)
           !       vegn%NorgP2S = vegn%NorgP2S + N_failedseed
         end associate
      enddo
-     deallocate (ccold)
      MaxCohortID = MaxCohortID + newcohorts
      vegn%n_cohorts = k
-     ccnew => null()
   endif ! set up new born cohorts
 
 end subroutine vegn_reproduction
@@ -1495,20 +1504,30 @@ subroutine setup_seedling(cc,totC,totN)
   ! ----- local var -----------
   integer :: layer, i
   real    :: scalef
+  real    :: fSW, fRT ! sapwood and root fractions of totC
   ! ----------------------------
   associate(sp=>spdata(cc%species))
      layer = max(1, cc%layer)
-     cc%status = LEAF_OFF ! Force the evergreen newborns to sleep on the first day 
+     cc%status = LEAF_OFF ! Force the evergreen newborns to sleep on the first day
+     ! Zero cohort variables (topyear is used in update_max_LFR_NSN)
+     cc%topyear = 0.0
+     cc%age     = 0.0
      ! Leaf age
      cc%leafage = 0.0
-     ! Carbon pools
+
+     ! Carbon pools: sapwood fraction solved from totC with a minimal root
+     ! (0.1 of sapwood) and NSC = NSCmax (see seedling_allocation)
+     call seedling_allocation(sp, totC, fSW, fRT)
      cc%OrganC(I_LF) = 0.0
-     cc%OrganC(I_RT) = 0.1 * totC
-     cc%OrganC(I_SW) = f_iniBSW * totC
+     cc%Aleaf        = 0.0 ! no leaves: do not inherit from the source cohort
+     cc%LAI          = 0.0
+     cc%OrganC(I_RT) = fRT * totC
+     cc%OrganC(I_SW) = fSW * totC
      cc%OrganC(I_HW) = 0.0
      cc%OrganC(I_SD) = 0.0
-     cc%nsc    = totC - cc%OrganC(I_SW) -cc%OrganC(I_RT)
+     cc%nsc    = totC - cc%OrganC(I_SW) -cc%OrganC(I_RT) ! = NSCmax
      cc%facuC  = 0.0 ! totC includes facuC
+     cc%resg   = 0.0 ! no growth respiration inherited from the source cohort
      ! Nitrogen pools
      do i = I_LF, I_SD ! leaf, root, sapwood, heartwood, seed
         cc%OrganN(i) = cc%OrganC(i)/sp%CN0(i)
@@ -1530,10 +1549,6 @@ subroutine setup_seedling(cc,totC,totN)
      ! Structure
      call BM2Architecture(cc,cc%OrganC(I_SW)+cc%OrganC(I_HW) )
      call update_max_LFR_NSN(cc)
-
-     ! Zero cohort variables
-     cc%topyear = 0.0
-     cc%age     = 0.0
 
      ! Hydraulic states
      cc%transp= 0.0
@@ -1674,7 +1689,7 @@ subroutine vegn_fire (vegn, deltat)
   !  r_BK0: shape parameter, for bark resistance, exponential equation,
   !                                  120 --> 0.006 m of bark 0.5 survival
 
-  ! Environmental risk
+  ! ------- 1st: Environmental risk ------------
   if(Do_FixedFrisk) then
     Frisk = EnvF0 ! Fixed environment risk
   else
@@ -1682,7 +1697,7 @@ subroutine vegn_fire (vegn, deltat)
     Frisk = 1.0/(1.0 + exp(A_MI*(P_ET - MI0Fire)))
   endif
 
-  ! Ignition probabilities of grasses and woody PFTs
+  ! ------- 2nd: Ignition probabilities of grasses and woody PFTs ------------
   Ign_G0 = 0.0
   Ign_W0 = 0.0
   do i = 1, vegn%n_cohorts
@@ -1696,21 +1711,28 @@ subroutine vegn_fire (vegn, deltat)
     end associate
   enddo
 
-  ! Burning probability
+  ! ------- 3rd: Burning probability --------------
   f_grass = min(1.0, vegn%GrassCA)
   f_wood  = min(1.0, vegn%TreeCA)
   flmb_G  = Ign_G0 * f_grass
   flmb_W  = Ign_W0 * f_wood
   P_Ign   = 1.0 - (1.- flmb_G * Frisk)*(1. - flmb_W * Frisk)
 
-  ! fire effects on vegetation and soil
+  ! ------- 4th: fire impacts on cohorts and soil --------------
   CALL RANDOM_NUMBER(r_Ign)
   Cfire = 0.0; Cfast = 0.0; Cslow = 0.0
   Nfire = 0.0; Nfast = 0.0; Nslow = 0.0
   if(r_Ign < P_Ign)then ! Fire_ON
+    ! Grass fire severity (s_fireG), defined as a function of grass biomass
+    ! Fire should have higher serverity and kills more shrubs at higher grass biomass. 
+    ! Extreme droughts can lead to expansion of shrubs. (05/01/2024, Kelvin) 
+    s_fireG = min(1.0, (vegn%GrassBM / FSBM0)**2) ! grass fire severity if it happens
+    write(*, '(A, F5.3)')'grass fire severity = ',s_fireG
+
+    ! Go through each cohort
     do i = 1, vegn%n_cohorts
       cc => vegn%cohorts(i)
-      if(cc%nindivs <= 0.0) cycle ! --- Skip empty cohorts ----
+      if(cc%nindivs <= min_nindivs) cycle ! --- Skip empty cohorts ----
       associate ( sp => spdata(cc%species))
       p_fire = 1.0  ! Grass fire sensitivity as default
       if(sp%lifeform > 0) then  ! Woody plants
@@ -1719,13 +1741,8 @@ subroutine vegn_fire (vegn, deltat)
             ! rFR = 0.2 + 0.8 * rFR ! or rFR = 0.2 + 0.6 * rFR
             p_fire = min(1.0, 1.25 * f_wood) * s0_max * MERGE(1.0, rFR, Do_FixedFireS)
          else                                     ! grass fire
-            ! 05/01/2024 (Kelvin), s_fireG should be a function of grass biomass.
-            ! At high grass biomass, the fire has higher serverity and kills
-            ! more shrubs. So, extreme droughts can trigger expansion of shrubs.
             ! (1. - cc%D_bark/(cc%D_bark+D_BK0)) ! Alternative tree's sensitivity to grass fire
-            ! s_fireG is grass fire severity, defined as a function of grass biomass
-            s_fireG = min(1.0, (vegn%GrassBM / FSBM0)**2) ! grass fire severity
-            p_fire  = f_grass * s_fireG * exp(r_BK0 * f_bk*cc%dbh)
+            p_fire  = f_grass * s_fireG * exp(-r_BK0 * f_bk*cc%dbh)
          endif
       endif
       mu_fire = sp%mu0fire * p_fire
@@ -1913,7 +1930,7 @@ real function mortality_rate(cc) result(mu) ! per year
   integer :: n ! the latest ring
   real :: f_L, f_S, f_D ! Layer, seeding, and size effects on mortality
   real :: mu_bg      ! Background mortality rate
-  real :: mu_hydro   ! Hydraulic failure
+  real :: f_trsp, mu_hydro   ! Hydraulic failure
 
   !---------------------
   associate ( sp => spdata(cc%species))
@@ -1925,19 +1942,20 @@ real function mortality_rate(cc) result(mu) ! per year
     ! Background mortality rate
     mu_bg = Min(0.5, sp%mu0_topL * (f_D + f_L*f_S)) ! per year
 
+    mu_hydro = 0.0 ! no drought mortality unless calculated below
 #ifdef Hydro_test
     ! Trunk hydraulic failure probability
     mu_hydro = exp(-sp%s_hu * (1.0 - min(1.,cc%treeHU/cc%treeW0)))
 #else
     if(DO_DroughtMu)then
       ! Annual drought mortality, From Lichstein et al. 2024 (J. Ecology)
-      ! It can be turned off by setting a large sp%W_mu0
-      if(cc%totDemand > 0.00001)then
-        cc%w_scale = cc%annualTrsp/cc%totDemand
+      ! A large sp%W_mu0 turns it off.
+      if(cc%totDemand > zero_thld)then
+        f_trsp = cc%annualTrsp/cc%totDemand
       else
-        cc%w_scale = 1.0
+        f_trsp = 1.0
       endif
-      mu_hydro = 1.0/(1.0 + exp(-20.0*(1.0 - cc%w_scale - sp%W_mu0)))
+      mu_hydro = 1.0/(1.0 + exp(-20.0*(1.0 - f_trsp - sp%W_mu0)))
     endif
 #endif
     ! Total mortality rate:
@@ -2035,10 +2053,17 @@ subroutine vegn_hydraulic_states(vegn, deltat)
        enddo
      end associate
 
+     ! Update annual w_scale
+     if(cc%totDemand > zero_thld)then
+        cc%w_scale = cc%annualTrsp/cc%totDemand
+     else
+        cc%w_scale = 1.0
+     endif
+
      ! Update Asap and Ktrunk
      call calculate_Asap_Ktrunk (cc)
 
-     ! Put the unused facultative N fixation C back to NSC each year
+     ! Put unused facultative N fixation C back to NSC each year
      cc%nsc   = cc%nsc + cc%facuC
      cc%facuC = 0.0
   enddo
@@ -2500,7 +2525,7 @@ subroutine initialize_vegn_tile(vegn)
    call vegn_RelayerCohorts(vegn)    ! Sorting cohorts
 
    ! Setup an ID for each cohort
-   do i=1,size(vegn%cohorts) ! vegn%n_cohorts
+   do i=1,vegn%n_cohorts
       cp => vegn%cohorts(i)
       cp%ccID = i
    enddo
@@ -2512,10 +2537,10 @@ subroutine initialize_vegn_tile(vegn)
    vegn%totN      = vegn%initialN0
 
    ! Make a copy of the initial cohorts
-   allocate(cc(1:init_cohort_N), STAT = istat)
-   cc = vegn%cohorts
+   allocate(cc(1:vegn%n_cohorts), STAT = istat)
+   cc = vegn%cohorts(1:vegn%n_cohorts)
    vegn%initialCC   => cc
-   vegn%n_initialCC = init_cohort_N
+   vegn%n_initialCC = vegn%n_cohorts
    cc => null()
 
 end subroutine initialize_vegn_tile
@@ -2764,8 +2789,7 @@ subroutine vegn_mergecohorts(vegn)
 end subroutine vegn_mergecohorts
 
 ! ============================================================================
-! kill low density cohorts, a new function seperated from vegn_mergecohorts
-! Weng, 2014-07-22
+! Remove low density cohorts, seperated from vegn_mergecohorts, Weng, 2014-07-22
 ! If MergeLowDenCohorts is True, this routine only remove zero density
 ! cohorts and the low density cohorts that have no other cohorts with the
 ! same PFT in a layer. Weng, 06/25/2025
@@ -2775,85 +2799,223 @@ subroutine vegn_Remove_empty_cc(vegn)
   type(vegn_tile_type), intent(inout) :: vegn
 
   ! ---- local vars
-  type(cohort_type), pointer :: cp, cc(:) ! array to hold new cohorts
-  integer :: i,j,k
+  logical :: keep(vegn%n_cohorts) ! cohorts with nindivs > min_nindivs
+  integer :: k
 
- ! calculate the number of cohorts with indivs>min_nindivs
-  k = 0
-  do i = 1, vegn%n_cohorts
-     if (vegn%cohorts(i)%nindivs > min_nindivs) k=k+1
-  enddo
+  keep = vegn%cohorts(1:vegn%n_cohorts)%nindivs > min_nindivs
+  k = count(keep)
 
-  ! exclude cohorts that have low individuals
-  if (k == 0) then
-   ! Do nothing and keep all cohorts: the model does not allow zero cohorts.
-  elseif (k < vegn%n_cohorts) then
-     allocate(cc(k))
-     j=0
-     do i = 1,vegn%n_cohorts
-        cp =>vegn%cohorts(i)
-        if (cp%nindivs > min_nindivs) then
-           j=j+1
-           cc(j) = cp
-        else
-           call plant2soil(vegn,cp,cp%nindivs) ! Put plant mass to soil pools
-        end if
-     enddo
-     deallocate (vegn%cohorts)
-     vegn%cohorts=>cc
-     vegn%n_cohorts = k
-  endif
+  ! Remove cohorts that have low individuals (their mass goes to soil pools)
+  ! If k == 0, keep all cohorts: the model does not allow zero cohorts.
+  if (k > 0 .and. k < vegn%n_cohorts) call Cohort_compact(vegn, keep)
 end subroutine vegn_Remove_empty_cc
 
 ! ============================================================================
-! kill old grass cohorts
+! kill old grass cohorts (cc%age > ResetAge+2), leftover of phenological reseting for any reason
 ! Weng, 01/22/2023
-subroutine kill_old_grass(vegn)
+subroutine Remove_old_grasses(vegn)
   implicit none
   type(vegn_tile_type), intent(inout) :: vegn
 
   ! ---- local vars
-  type(cohort_type), pointer :: cp, cc(:) ! array to hold new cohorts
-  !logical :: merged(vegn%n_cohorts)        ! mask to skip cohorts that were already merged
-  logical :: OldGrass
-  integer :: i,j,k
+  type(cohort_type), pointer :: cp
+  logical :: OldGrass(vegn%n_cohorts)     ! mask of old grass cohorts
+  real    :: oldage
+  integer :: i,k
 
- ! calculate the number of cohorts that are not old grass
-  k = 0
+  ! Flag old grass cohorts
+  oldage = ResetAge + 2.0
   do i = 1, vegn%n_cohorts
-    cp =>vegn%cohorts(i)
-    associate(sp=>spdata(cp%species))
-      OldGrass = (sp%lifeform ==0 .and. cp%age > MaxGrassAge)
-      if (.not. OldGrass) k=k+1
+    cp => vegn%cohorts(i)
+    OldGrass(i) = (spdata(cp%species)%lifeform == 0 .and. cp%age > oldage)
+  enddo
+
+  ! Number of cohorts that are not old grass
+  k = count(.not. OldGrass)
+
+  ! Remove cohorts that are old grass (their C and N go to soil pools)
+  if (k > 0 .and. k < vegn%n_cohorts) call Cohort_compact(vegn, .not. OldGrass)
+  if (k == 0) write(*,*)'in Remove_old_grasses: All cohorts are old grass, No action!'
+end subroutine Remove_old_grasses
+
+! ============================================================================
+! Helpers for changing the number of cohorts, Weng, 11/27/2026
+! vegn%cohorts can be larger than vegn%n_cohorts (spare capacity); only
+! vegn%cohorts(1:vegn%n_cohorts) are active cohorts.
+!----------------------------------------------------------------------------
+! Make sure vegn%cohorts can hold n cohorts. Existing cohorts are kept.
+! The array is reallocated (to exactly n) only when it is too small, so
+! pointers to cohorts must be re-associated after calling this routine.
+! No extra capacity is added since vegn_RelayerCohorts resizes the array anyway.
+subroutine Cohort_reserve(vegn, n)
+  implicit none
+  type(vegn_tile_type), intent(inout) :: vegn
+  integer,              intent(in)    :: n
+
+  ! ---- local vars
+  type(cohort_type), pointer :: cc(:)
+
+  ! Nested IFs: size() must not be evaluated for a null pointer
+  if (associated(vegn%cohorts)) then
+    if (size(vegn%cohorts) >= n) return
+  endif
+
+  ! Set up a new cohort array
+  allocate(cc(n))
+  if (associated(vegn%cohorts)) then
+    cc(1:vegn%n_cohorts) = vegn%cohorts(1:vegn%n_cohorts)
+    deallocate(vegn%cohorts)
+  endif
+  vegn%cohorts => cc
+end subroutine Cohort_reserve
+
+!----------------------------------------------------------------------------
+! Remove the cohorts with keep = .false. in place, keeping the order of the
+! others. The C and N of the removed cohorts go to soil pools (plant2soil).
+subroutine Cohort_compact(vegn, keep)
+  implicit none
+  type(vegn_tile_type), intent(inout) :: vegn
+  logical,              intent(in)    :: keep(:) ! size >= vegn%n_cohorts
+
+  ! ---- local vars
+  integer :: i, j
+
+  j = 0
+  do i = 1, vegn%n_cohorts
+    if (keep(i)) then
+      j = j + 1
+      if (j < i) vegn%cohorts(j) = vegn%cohorts(i)
+    else
+      call plant2soil(vegn, vegn%cohorts(i), vegn%cohorts(i)%nindivs)
+    endif
+  enddo
+  vegn%n_cohorts = j
+end subroutine Cohort_compact
+
+! ============================================================================
+! Reset grass cohorts older than ResetAge+2 
+! Old grass cohorts of a species are pooled into one seedling cohort, as in
+! the grass reset of vegn_phenology
+subroutine reset_old_grasses(vegn)
+  implicit none
+  type(vegn_tile_type), intent(inout) :: vegn
+
+  ! ---- local vars
+  logical :: DoReset(vegn%n_cohorts)
+  real    :: oldage
+  integer :: i
+
+  oldage = ResetAge + 2.0
+  DoReset(:) = .false.
+  do i = 1, vegn%n_cohorts
+    associate (cp => vegn%cohorts(i), sp => spdata(vegn%cohorts(i)%species))
+      if (sp%lifeform == 0 .and. cp%age > oldage .and. cp%nindivs > zero_thld) &
+        DoReset(i) = .true.
     end associate
   enddo
-  if (k==0)then
-     write(*,*)'in kill_old_grass: All cohorts are old grass, No action!'
-     !stop
-  endif
+  if (any(DoReset)) call reset_grass_cohorts(vegn, DoReset)
+end subroutine reset_old_grasses
 
-  ! exclude cohorts that are old grass
-  if (k>0 .and. k<vegn%n_cohorts)then
-     allocate(cc(k))
-     j=0
-     do i = 1,vegn%n_cohorts
-        cp =>vegn%cohorts(i)
-        associate(sp=>spdata(cp%species))
-        OldGrass = (sp%lifeform ==0 .and. cp%age > MaxGrassAge)
-        if (.not. OldGrass) then
-           j=j+1
-           cc(j) = cp
+! ============================================================================
+! Reset grass cohorts flagged in DoReset, pooled by species
+! All flagged cohorts of a species are combined into one cohort (the first
+! flagged cohort starting a growing season today, else the first flagged one).
+! The total density is capped so that the species' crown area at seedling size
+! does not exceed f_cover * MaxGrassCA times its share of the C of all living
+! grasses (reset or not). Seedling structure stays at
+! size s0_plant; all the species' N is evenly distributed to the seedlings
+! (totN = spN/nindivs), and unused C goes to the seedlings' NSC as rhizome
+! storage (above m_rhizome*NSCmax the excess goes to metabolic litter).
+! The other flagged cohorts
+! get nindivs = 0 and are removed later by vegn_Remove_empty_cc.
+! Used by vegn_phenology and reset_old_grasses
+subroutine reset_grass_cohorts(vegn, DoReset)
+  implicit none
+  type(vegn_tile_type), intent(inout) :: vegn
+  logical,              intent(in)    :: DoReset(vegn%n_cohorts)
+
+  ! ---- local vars
+  type(cohort_type), pointer :: cc
+  real    :: totC, totN, nindivs, totGrassC, Acrown0, GrassMax, exC
+  real    :: spC(0:MSPECIES), spN(0:MSPECIES) ! pooled C and N by grass species, kg
+  integer :: ifirst(0:MSPECIES)  ! cohort holding the pooled species
+  integer :: status0
+  integer :: i, isp
+  real    :: Wold, Wnew ! plant water of a species before and after the reset, kg m-2
+
+  spC(:) = 0.0; spN(:) = 0.0; ifirst(:) = 0
+  do i = 1, vegn%n_cohorts
+    if (.not. DoReset(i)) cycle
+    cc => vegn%cohorts(i)
+    isp = cc%species
+    spC(isp) = spC(isp) + IndividualTotC(cc) * cc%nindivs
+    spN(isp) = spN(isp) + TreeTotalN(cc)     * cc%nindivs
+    ! Pooled biomass goes into the first cohort starting a growing season today
+    if (ifirst(isp) == 0 .and. cc%firstday) ifirst(isp) = i
+  enddo
+  ! Without a cohort starting a growing season, use the first flagged cohort
+  do i = 1, vegn%n_cohorts
+    if (DoReset(i) .and. ifirst(vegn%cohorts(i)%species) == 0) ifirst(vegn%cohorts(i)%species) = i
+  enddo
+
+  ! Total C of all living grasses, including those not reset today
+  totGrassC = 0.0
+  do i = 1, vegn%n_cohorts
+    cc => vegn%cohorts(i)
+    if (spdata(cc%species)%lifeform == 0 .and. cc%nindivs > zero_thld) &
+      totGrassC = totGrassC + IndividualTotC(cc) * cc%nindivs
+  enddo
+
+  do isp = 0, MSPECIES
+    if (ifirst(isp) == 0 .or. totGrassC <= zero_thld) cycle
+    associate (sp => spdata(isp))
+      ! Crown area of an individual at seedling size (see setup_seedling)
+      Acrown0  = max(DBH2CA(BM2DBH(sp%f_iniBSW * sp%s0_plant, isp), isp), 0.002)
+      GrassMax = f_cover * (spC(isp)/totGrassC) * MaxGrassCA / Acrown0
+      ! Number of seedlings is defined by available C and s0_plant
+      nindivs  = min(GrassMax, spC(isp) / sp%s0_plant)
+      if (nindivs > zero_thld) then
+        ! Water held by the cohorts being reset
+        Wold = 0.0
+        do i = 1, vegn%n_cohorts
+          if (DoReset(i) .and. vegn%cohorts(i)%species == isp) &
+            Wold = Wold + vegn%cohorts(i)%nindivs *                         &
+              (vegn%cohorts(i)%W_lf + vegn%cohorts(i)%W_sw + vegn%cohorts(i)%W_hw)
+        enddo
+        cc => vegn%cohorts(ifirst(isp))
+        ! Remove the other cohorts of this species
+        do i = 1, vegn%n_cohorts
+          if (DoReset(i) .and. vegn%cohorts(i)%species == isp .and. i /= ifirst(isp)) &
+            vegn%cohorts(i)%nindivs = 0.0
+        enddo
+        cc%nindivs = nindivs
+
+        ! Seedling structure is kept at size s0_plant;
+        ! all available N is evenly distributed to the seedlings
+        status0 = cc%status
+        totC = sp%s0_plant
+        totN = spN(isp) / nindivs
+        call setup_seedling(cc, totC, totN)
+        ! Old plant water goes to the first soil layer, minus what the seedlings hold
+        Wnew = nindivs * (cc%W_lf + cc%W_sw + cc%W_hw)
+        vegn%wcl(1) = vegn%wcl(1) + (Wold - Wnew)/(thksl(1)*1000.0)
+        ! Leaf on at the start of a growing season; otherwise keep the old status
+        if (cc%firstday) then
+          cc%status = LEAF_ON
         else
-           ! Carbon and Nitrogen from plants to soil pools
-           call plant2soil(vegn,cp,cp%nindivs)
+          cc%status = status0
         endif
-        end associate
-     enddo
-     vegn%n_cohorts = j
-     deallocate (vegn%cohorts)
-     vegn%cohorts=>cc
-  endif
-end subroutine kill_old_grass
+
+        ! Unused C (when nindivs is limited by GrassMax) is put into NSC
+        cc%nsc = cc%nsc + max(0.0, spC(isp) - nindivs * totC) / nindivs
+        ! NSC above m_rhizome*NSCmax goes to metabolic litter
+        exC = max(0.0, cc%nsc - cc%NSCmax*m_rhizome) * nindivs
+        cc%nsc = cc%nsc - exC / nindivs
+        vegn%SOC(1)  = vegn%SOC(1) + exC
+      endif
+    end associate
+  enddo
+end subroutine reset_grass_cohorts
 
 ! ============================================================================
 ! Merge cohort c1 into c2, regardless of their sizes and densities
@@ -2896,6 +3058,7 @@ subroutine merge_cohorts(c1, c2) ! Put c1 into c2
   c2%OrganC(I_HW) = x1 * c1%OrganC(I_HW) + x2 * c2%OrganC(I_HW)
   c2%OrganC(I_SD) = x1 * c1%OrganC(I_SD) + x2 * c2%OrganC(I_SD)
   c2%nsc   = x1 * c1%nsc   + x2 * c2%nsc
+  c2%resg  = x1 * c1%resg  + x2 * c2%resg ! growth respiration not yet paid
 
   !  Nitrogen
   c2%OrganN(I_LF) = x1 * c1%OrganN(I_LF) + x2 * c2%OrganN(I_LF)
@@ -2912,8 +3075,16 @@ subroutine merge_cohorts(c1, c2) ! Put c1 into c2
 
   ! Allometry recalculation
   btot = c2%OrganC(I_SW) + c2%OrganC(I_HW)
-  call BM2Architecture(c2, btot)
-  call update_max_LFR_NSN(c2)
+  if (btot > 0.0) then
+    call BM2Architecture(c2, btot)
+  else
+    ! No stem carbon (e.g., dormant grasses): allometry would give a zero size,
+    ! so use the density-weighted size of the two cohorts
+    c2%DBH    = x1 * c1%DBH    + x2 * c2%DBH
+    c2%height = x1 * c1%height + x2 * c2%height
+    c2%Acrown = x1 * c1%Acrown + x2 * c2%Acrown
+  endif
+  call update_max_LFR_NSN(c2) ! bl_max, br_max, NSCmax, NSNmax from Acrown
   call Update_plant_hydro_vars(c2)
   ! Conserve water after allometry change: excess leaf water flows back to stem
   if (c2%W_lf > c2%Wmax_l) then
@@ -3195,14 +3366,12 @@ subroutine vegn_species_recovery (vegn)
 
   ! ---- local vars
   type(cohort_type), pointer :: cc ! parent and child cohort pointers
-  type(cohort_type), dimension(:),pointer :: ccold, ccnew   ! pointer to old cohort array
-  integer,dimension(16) :: initialPFTs, currPFTs, missingPFTs
+  integer,dimension(MSPECIES) :: initialPFTs, currPFTs, missingPFTs
   real :: addedC, addedN ! seed pool of productible PFTs
   real :: totC, totN
   integer :: newcohorts, matchflag
   integer :: nPFT0 ! number of initial PFTs
   integer :: nPFTs ! number of new cohorts to be created
-  integer :: nCohorts, istat
   integer :: i, j, k, n ! cohort indices
 
   ! Looping through all current cohorts and get the exsiting PFTs
@@ -3270,13 +3439,8 @@ subroutine vegn_species_recovery (vegn)
   addedN = 0.0
   newcohorts = n ! New corhots to be parameterized by n missing PFTs
   if (newcohorts >= 1) then   ! build new cohorts for seedlings
-     ccold => vegn%cohorts ! keep old cohort information
-     nCohorts = vegn%n_cohorts + newcohorts
-     allocate(ccnew(1:nCohorts), STAT = istat)
-     ccnew(1:vegn%n_cohorts) = ccold(1:vegn%n_cohorts) ! copy old cohort information
-     vegn%cohorts => ccnew
-
-     deallocate (ccold)
+     ! Make room for the new cohorts (existing cohorts are kept in place)
+     call Cohort_reserve(vegn, vegn%n_cohorts + newcohorts)
 
      ! set up new cohorts
      k = vegn%n_cohorts
@@ -3293,6 +3457,9 @@ subroutine vegn_species_recovery (vegn)
                totC = IndividualTotC(cc)
                totN = TreeTotalN(cc) ! includes seedN, consistent with totC
                call setup_seedling(cc,totC,totN)
+               ! Take water from the second soil layer, as in reproduction
+               vegn%wcl(2) = Max(0.0, vegn%wcl(2) - &
+                 cc%nindivs*(cc%W_lf+cc%W_sw+cc%W_hw)/(thksl(2)*1000.0))
                exit
             endif
         enddo
@@ -3302,7 +3469,6 @@ subroutine vegn_species_recovery (vegn)
 
      MaxCohortID = MaxCohortID + newcohorts
      vegn%n_cohorts = k
-     ccnew => null()
 
      ! Make carbon and nitrogen balance by substracting addedC and addedN from SOM5
      if(addedC > 0.99*vegn%SOC(5)) &
