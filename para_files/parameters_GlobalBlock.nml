@@ -150,7 +150,12 @@ f_M2SOM    = 0.8,  ! fraction of microbes to litter
 diff_S0    = 0.16, ! critical difference for merging of two cohorts
 c_LLS      = 28.5714, ! yr/(kg C m-2), 1/LMAs, ! leafLS = c_LLS * LMA, when LMAs = 0.035., leafLS = 1.0
 MI0Fire    = 0.25, ! 0.20, ! 0.33, ! 0.5, ! 0.3, ! when P/ET = MI0Fire, Frisk = 0.5; High for high fire probability at given P
-FSBM0      = 0.06, ! 0.15, ! 0.2, ! 0.4, kgC m-2, for grass fire severity
+MaxGrassCA = 1.05,   ! Maximum grass crown area
+FSBM0      = 0.10,   ! 0.15, ! 0.2, ! 0.4, kgC m-2, for grass fire severity
+f_cover    = 0.8,    ! Fraction of grass coverage at resetting grass individuals
+m_rhizome  = 3.0,    ! Double rhizome NSC for grass seedlings
+r_BK0      = 120.0,  ! 150.0, Woody plant's resistence to fire at given bark thickness (0, infinite), more close to zero more sensitive
+EnvF0      = 0.25,   ! Climate fire risk per year, when Do_FixedFrisk == .True.
 
 ! Set PFT 6 (Nfx)  back to evergreen (LMA=0.12), LNbase 0.8E-3, Weng, 11-06-2025
 ! species   0:C4G,  1:C3G,  2:TrE,  3:TrD,  4:TmE,  5:TmD,  6:Nfx,  7:DeS
@@ -163,8 +168,9 @@ LMA       = 0.025,  0.02,   0.05,   0.025,  0.14,   0.02,   0.02,   0.03,   ! le
 LNbase    = 1.0E-3, 1.0E-3, 0.9E-3, 1.2E-3, 0.9E-3, 1.2E-3, 0.9E-3, 1.0E-3, ! functional nitrogen per unit leaf area, kg N/m2, 1.1E-3 for Acer, 1.5E-3 for Populus
 alphaHT   = 30.,    30.,    36.,    36.,    36.,    36.,    36.,    18.,    ! Height parameter
 alphaCA   = 120.,   120.,   150.,   150.,   150.,   150.,   150.,   180.,   ! Crown area
-phiRL     = 1.5,    1.5,    1.5,    1.5,    1.2,    1.2,    1.8,    1.5,    ! ratio of fine root area to leaf area
+phiRL     = 3.0,    3.0,    1.5,    1.5,    1.2,    1.2,    1.8,    1.5,    ! ratio of fine root area to leaf area
 tauNSC    = 2.0,    2.0,    1.5,    1.5,    1.5,    1.5,    1.5,    2.0,    ! NSC residence time,years
+fNCmax    = 2.0,    2.0,    3.0,    3.0,    3.0,    3.0,    3.0,    3.0,    ! multiplier for NSC and NSN
 m_cond    = 7.0,    9.0,    9.0,    9.0,    9.0,    9.0,    9.0,    9.0,    ! 7.0 !
 rho_wood  = 90.,    90.,    320.,   320.,   330.,   350.,   280.,   500.,   ! kgC m-3
 mu0_topL  = .02,    .02,    .025,   .025,   .02,    .015,   .06,    .01,    ! 0.01 ! yearly ! 0.012 for Acer, 0.0274 for Populus
@@ -174,7 +180,8 @@ B_sd      = -60.,   -60.,   -25.,   -25.,   -25.,   -25.,   -25.,   -40.,   ! Mo
 A_DBH     = 4.0,    4.0,    4.0,    4.0,    4.0,    4.0,    4.0,    4.0,    ! Max multiplier for DBH-based mortality
 B_DBH     = 8.0,    8.0,    8.0,    8.0,    8.0,    8.0,    8.0,    8.0,    ! Size-based Mortality sensitivity, 1/m
 W_mu0     = 2.5,    2.5,    0.50,   0.75,   0.75,   0.75,   0.75,   1.5,    ! Jeremy's half-mortality transp deficit, high:0.5, low: 0.75, No effects: 2.5
-IgniteP   = 1.0,    1.0,    .01,    .02,    .03,    .01,    .02,    .10,    ! Intrinsic flammability
+IgniteP   = 1.0,    1.0,    .01,    .02,    .03,    .01,    .02,    .16,    ! Intrinsic flammability
+mu0fire   = .99,    .99,    .99,    .99,    .99,    .99,    .99,    .99,    ! Fire mortality (was mu0_FireG=0.05 for grasses; trees used old mu0_FireW default 0.99)
 gamma_SW  = .02,    .02,    .02,    .02,    .02,    .02,    .02,    .02,    ! Wood Acambium respiration rate (kgC/m2/yr)
 Tc0_OFF   = 12.,    8.,     15.,    15.,    -50.,   12.,    15.0,   12.,    ! 283.16 ! OFF ! C for convenience
 Tc0_ON    = 10.,    5.,     10.,    10.,    -50.,   8.,     10.,     8.,    ! 280.16 ! ON  ! C for convenience

@@ -1660,34 +1660,30 @@ subroutine vegn_fire (vegn, deltat)
 
   ! ---- local vars
   type(cohort_type), pointer :: cc => null()
-  ! -- fire effects variables --
-  real :: P_ET             ! ratio of P to ET, for fire probability calculation
-  real :: Frisk            ! Environmental fire risk (a function of P_ET)
+
+  ! -- fire ignition and severity
+  logical :: Fire_ON
+  real :: P_ET, Frisk      ! P_ET: ratio of P to ET, for calculating environmental fire risk (Frisk)
   real :: P_Ign, r_Ign     ! Probability of ignition, and a random number for fire occurence
   real :: Ign_G0, Ign_W0   ! Grass and wood ignition probability
   real :: f_grass, f_wood  ! grasses and canopy tree spread probabilities
   real :: flmb_G, flmb_W   ! Flammability of grasses and woody plants
-  real :: s_fireG          ! grass fire burning severity to woody PFTs
-  real :: rFR              ! Stochastic canopy fire severity
-  real :: p_fire           ! Fire impacts on mortality
-  real :: mu_fire          ! fire-induced mortality fraction (0–1) over period deltat
-  real :: d_burned         ! number of bunred trees
-  real :: f_burned         ! Fraction of burned vegetation at a fire event
-  real :: f_remain         ! Survived fraction of trees or pools
+  real :: s_fireG, s_fireW ! grass and wood fire burning severity to woody PFTs
+  real :: s_Tree           ! Tree's sensitivity to grass fire
+  real :: r_WoodyS         ! Stochastic canopy fire severity
+
+  ! Fire impacts on plants
+  real :: p_fire              ! Fire impacts on mortality (0~1)
+  real :: mu_fire, d_burned   ! fire-induced mortality (0–1) and number of bunred trees
+  real :: f_burned, f_remain  ! Fractions of burned and Survived fraction of trees or pools
   real :: Cfire, Cfast, Cslow ! C fluxes at fire
   real :: Nfire, Nfast, Nslow ! N fluxes at fire
   integer :: i
 
-  !  Parameters (defined in datatypes.F90 and read in from the namelist file):
-  !  Frisk: Environmental fire occurrence probability, a function of environmental
-  !  conditions that can result in fire if fuel is available
-  !  (i.e., (match-dropping probability). It should be function of environmental conditions
-  !  Vegetation flammability parameters, Ign_G0, Ign_W0:
-  !  Ignition probability for grasses and woody plants once environmental conditions meet Frisk
-  !  For grasses: Ign_G0 = 1.0; For woody plants: Ign_W0 = 0.025
-  !  mu0fire: Fire induced PFT-specific mortality rates
-  !  r_BK0: shape parameter, for bark resistance, exponential equation,
-  !                                  120 --> 0.006 m of bark 0.5 survival
+  !  Frisk: Environmental fire probability, a function of environmental conditions
+  !  (i.e., match-dropping probability).
+  !  Ign_G0, Ign_W0: Flammability of grasses and woody plants at Frisk.
+  !  r_BK0: shape parameter, for bark resistance to fires, 120 --> 0.006 m of bark 0.5 survival
 
   ! ------- 1st: Environmental risk ------------
   if(Do_FixedFrisk) then
@@ -1698,10 +1694,13 @@ subroutine vegn_fire (vegn, deltat)
   endif
 
   ! ------- 2nd: Ignition probabilities of grasses and woody PFTs ------------
+  f_grass= min(1.0, vegn%GrassCA)
+  f_wood = min(1.0, vegn%TreeCA)
   Ign_G0 = 0.0
   Ign_W0 = 0.0
   do i = 1, vegn%n_cohorts
     cc => vegn%cohorts(i)
+    if(cc%layer > 2) cycle ! Skip the cohorts below the top 2 layers
     associate ( sp => spdata(cc%species))
       if(sp%lifeform==0) then  ! grasses
         Ign_G0 = max(Ign_G0, sp%IgniteP) ! Use the max IgniteP
@@ -1710,41 +1709,46 @@ subroutine vegn_fire (vegn, deltat)
       endif
     end associate
   enddo
-
-  ! ------- 3rd: Burning probability --------------
-  f_grass = min(1.0, vegn%GrassCA)
-  f_wood  = min(1.0, vegn%TreeCA)
   flmb_G  = Ign_G0 * f_grass
   flmb_W  = Ign_W0 * f_wood
   P_Ign   = 1.0 - (1.- flmb_G * Frisk)*(1. - flmb_W * Frisk)
 
-  ! ------- 4th: fire impacts on cohorts and soil --------------
+  ! Turn fire ON with a stochastic number
   CALL RANDOM_NUMBER(r_Ign)
-  Cfire = 0.0; Cfast = 0.0; Cslow = 0.0
-  Nfire = 0.0; Nfast = 0.0; Nslow = 0.0
-  if(r_Ign < P_Ign)then ! Fire_ON
+  Fire_ON = r_Ign < P_Ign
+
+  ! ------- 3rd: fire impacts on cohorts and soil --------------
+  s_fireG = 0.0; s_fireW = 0.0
+  if(Fire_ON) then
+    ! Woody fire severity (s_fireW) is stochastic
+    CALL RANDOM_NUMBER(r_WoodyS)
+    r_WoodyS = 0.2 + 0.8 * r_WoodyS ! or r_WoodyS = 0.2 + 0.6 * r_WoodyS
+    s_fireW = s0_max * MERGE(1.0, r_WoodyS, Do_FixedFireS)
+
     ! Grass fire severity (s_fireG), defined as a function of grass biomass
     ! Fire should have higher serverity and kills more shrubs at higher grass biomass. 
     ! Extreme droughts can lead to expansion of shrubs. (05/01/2024, Kelvin) 
     s_fireG = min(1.0, (vegn%GrassBM / FSBM0)**2) ! grass fire severity if it happens
-    write(*, '(A, F5.3)')'grass fire severity = ',s_fireG
 
     ! Go through each cohort
+    Cfire = 0.0; Cfast = 0.0; Cslow = 0.0
+    Nfire = 0.0; Nfast = 0.0; Nslow = 0.0
     do i = 1, vegn%n_cohorts
       cc => vegn%cohorts(i)
       if(cc%nindivs <= min_nindivs) cycle ! --- Skip empty cohorts ----
       associate ( sp => spdata(cc%species))
-      p_fire = 1.0  ! Grass fire sensitivity as default
-      if(sp%lifeform > 0) then  ! Woody plants
-         if(r_Ign < flmb_W * Frisk) then   ! tree canopy fire
-            CALL RANDOM_NUMBER(rFR)
-            ! rFR = 0.2 + 0.8 * rFR ! or rFR = 0.2 + 0.6 * rFR
-            p_fire = min(1.0, 1.25 * f_wood) * s0_max * MERGE(1.0, rFR, Do_FixedFireS)
-         else                                     ! grass fire
-            ! (1. - cc%D_bark/(cc%D_bark+D_BK0)) ! Alternative tree's sensitivity to grass fire
-            p_fire  = f_grass * s_fireG * exp(-r_BK0 * f_bk*cc%dbh)
-         endif
+      
+      if(sp%lifeform > 0) then  ! Impact of fires on woody plants (how fires kill woody plants)
+        if(r_Ign < flmb_W * Frisk) then   ! tree canopy fire on themselves
+          p_fire = min(1.0, 1.25 * f_wood) * s_fireW
+        else                              ! grass fire impacts on woody plants
+          s_Tree = exp(-r_BK0 * f_bk*cc%dbh) ! (1. - cc%D_bark/(cc%D_bark+D_BK0)) ! tree's sensitivity 
+          p_fire  = f_grass * s_fireG * s_Tree
+        endif
+      else ! sp%lifeform == 0
+        p_fire = 1.0  ! Impact of fires on grasses (how they burn themselves)
       endif
+      ! Mortality rate of this cohort, grasses or woody plants
       mu_fire = sp%mu0fire * p_fire
 
       ! Update burned vegetation and litter
@@ -1803,15 +1807,15 @@ subroutine vegn_fire (vegn, deltat)
     vegn%Nm_Fire  = 0.0
   endif
 
-#ifdef ScreenOutput
-    write(*,*)"fire, TreeCA, GrassCA", &
-        r_Ign < P_Ign, vegn%TreeCA, vegn%GrassCA
-#endif
-
   ! Record Frisk and Pfire for output
   vegn%Frisk = Frisk
   vegn%Pfire = P_Ign
 
+#ifdef ScreenOutput
+  write(*, '(A, L2, 4(F6.3,","))') "Fire ON, S_fireG, S_fireW, TreeCA, GrassCA: ", &
+        Fire_ON, s_fireG, s_fireW, vegn%TreeCA, vegn%GrassCA
+
+#endif
 end subroutine vegn_fire
 
 !========================================================================

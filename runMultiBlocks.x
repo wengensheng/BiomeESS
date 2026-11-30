@@ -39,11 +39,17 @@ if [ ! -x "./ess_global" ]; then
 fi
 rm -f *.mod
 
-# -----------------------------------------------------------------------------
-# ----------------- Setup output directory path ------------
+# ----------------- Test settings ---------------------------
+TestID='DryLand'
+runTag=$TestID'_EQ1901' #'N2gCO2_2025' #'N3gWmu0Low' #'BaseN2gThnG' #'GrassThn'
+fp1='./para_files/parameters_GlobalBlockEQ.nml'
 GridRS='1' # Grid resolution, 1 for grid by grid (1x1), 2 for skipping one for each lon and lat (2x2)
-runTag='DBEN_EQ1901' #'N2gCO2_2025' #'N3gWmu0Low' #'BaseN2gThnG' #'GrassThn'
-HOMEDIR="/media/eweng/HD2/weng/GlobalESSPFTs/Simulations/$runTag"
+
+echo "Test ID: " $TestID
+echo "Para file: " $fp1
+
+# ----------------- Setup output directory path ------------
+HOMEDIR="/media/eweng/HD2/weng/GlobalBiomeETests/$runTag"
 ResultsDIR=$HOMEDIR"/Run_"$runTag
 RestartDIR=$HOMEDIR"/Restart_"$runTag
 
@@ -121,11 +127,7 @@ echo "Grid2: ${Grid2[@]}"
 #echo "First element: ${Grid1[0]}"
 
 # -----------------------------------------------------------------------------
-# ----------- Generate runscript and parameter files for each block ----
-
-fp1='./para_files/parameters_GlobalBlock.nml'
-echo "nml file: " $fp1
-
+# ----------- Generate runscript and parameter files for each block -----------
 pids=()
 for iB in "${!Grid2[@]}"; do
   runID='Block'$iB
@@ -141,6 +143,7 @@ for iB in "${!Grid2[@]}"; do
     sed -e "s/StartGrid/${Grid1[$iB]}/g" \
         -e "s/EndGrid/${Grid2[$iB]}/g" \
         -e "s/ResGrid/$GridRS/g" \
+        -e "s/TestPrefix/$TestID/g" \
         -e "s#DirResults#$ResultsDIR#g" \
         -e "s#DirRestart#$RestartDIR#g" \
            $fp1 > $fp2
