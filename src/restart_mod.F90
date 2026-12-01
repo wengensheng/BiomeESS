@@ -31,8 +31,9 @@ module restart_mod
   public :: write_restart, read_restart
 
   integer, parameter :: RESTART_MAGIC   = 20260617 ! identifies a BiomeE restart file
-  integer, parameter :: RESTART_VERSION = 4        ! 2: header, ccID, facuC, HarvYrs, initialCC, animals; 3: thetaS, soilwater;
-                                                   ! 4: OrganC/OrganN as whole arrays, N_ORGANS in header
+  integer, parameter :: RESTART_VERSION = 5        ! 2: header, ccID, facuC, HarvYrs, initialCC, animals; 3: thetaS, soilwater;
+                                                   ! 4: OrganC/OrganN as whole arrays, N_ORGANS in header; 5: W_return
+  integer, parameter :: OLDEST_VERSION  = 4        ! oldest file version that can still be read
 
 contains
 
@@ -361,6 +362,7 @@ contains
       write(iunit) vegn%W_lf
       write(iunit) vegn%W_sw
       write(iunit) vegn%W_hw
+      write(iunit) vegn%W_return
 
       !--- tile fire/climate ---
       write(iunit) vegn%annualPET
@@ -429,7 +431,7 @@ contains
       write(*,'(A,A)') 'read_restart: not a BiomeE restart file of this format: ', trim(fpath)
       error stop 'read_restart failed: unknown file format (old files must be regenerated)'
     endif
-    if (version /= RESTART_VERSION) then
+    if (version < OLDEST_VERSION .or. version > RESTART_VERSION) then
       write(*,'(A,I0,A,I0)') 'read_restart: file version ', version, ', code version ', RESTART_VERSION
       error stop 'read_restart failed: version mismatch'
     endif
@@ -497,6 +499,8 @@ contains
       read(iunit, err=900, end=900) vegn%W_lf
       read(iunit, err=900, end=900) vegn%W_sw
       read(iunit, err=900, end=900) vegn%W_hw
+      vegn%W_return = 0.0 ! not in version 4 files
+      if (version >= 5) read(iunit, err=900, end=900) vegn%W_return
 
       !--- tile fire/climate ---
       read(iunit, err=900, end=900) vegn%annualPET

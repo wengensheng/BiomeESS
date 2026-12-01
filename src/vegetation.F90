@@ -946,8 +946,8 @@ subroutine Seasonal_fall(cc,vegn)
         dN(I_RT) = 0.0
      endif
 
-     ! Put plant water into the first soil layer and remove from plant
-     vegn%wcl(1) = vegn%wcl(1) + cc%nindivs*(dWLeaf+dWStem)/(thksl(1)*1000.0)
+     ! Release plant water to the soil (infiltrates at the next fast step)
+     vegn%W_return = vegn%W_return + cc%nindivs*(dWLeaf+dWStem)
      cc%W_lf = max(0.0, cc%W_lf - dWLeaf)
      cc%W_sw = max(0.0, cc%W_sw - dWStem)
 
@@ -1587,9 +1587,11 @@ logical function cohort_can_reproduce(cc)
   type(cohort_type), intent(in) :: cc
 
   associate (sp => spdata(cc%species) )
-    cohort_can_reproduce = (cc%layer == 1 .and.               &
-      cc%nindivs > zero_thld .and. cc%age > sp%AgeRepro.and.  &
-      cc%OrganC(I_SD) > sp%s0_plant .and. cc%OrganN(I_SD)*sp%CN0(I_SD) > 0.9*cc%OrganC(I_SD))
+    cohort_can_reproduce = (cc%layer == 1 .and.  &
+      cc%nindivs > zero_thld .and.  &
+      cc%age > sp%AgeRepro.and.  &
+      cc%OrganC(I_SD) > sp%s0_plant .and. &
+      cc%OrganN(I_SD)*sp%CN0(I_SD) > 0.9*cc%OrganC(I_SD))
   end associate
 end function
 
@@ -1653,10 +1655,9 @@ subroutine vegn_annual_starvation (vegn)
 end subroutine vegn_annual_starvation
 
 !========================= Fire =========================
-subroutine vegn_fire (vegn, deltat)
+subroutine vegn_fire (vegn)
   implicit none
   type(vegn_tile_type), intent(inout) :: vegn
-  real, intent(in) :: deltat ! seconds since last mortality calculations, s
 
   ! ---- local vars
   type(cohort_type), pointer :: cc => null()
@@ -1666,18 +1667,21 @@ subroutine vegn_fire (vegn, deltat)
   real :: P_ET, Frisk      ! P_ET: ratio of P to ET, for calculating environmental fire risk (Frisk)
   real :: P_Ign, r_Ign     ! Probability of ignition, and a random number for fire occurence
   real :: Ign_G0, Ign_W0   ! Grass and wood ignition probability
+  real :: CA_G, CA_W, CAcc ! Crown area of grasses, woody plants, and a cohort, m2/m2
   real :: f_grass, f_wood  ! grasses and canopy tree spread probabilities
   real :: flmb_G, flmb_W   ! Flammability of grasses and woody plants
   real :: s_fireG, s_fireW ! grass and wood fire burning severity to woody PFTs
   real :: s_Tree           ! Tree's sensitivity to grass fire
   real :: r_WoodyS         ! Stochastic canopy fire severity
+  real :: s_Litter         ! Fire severity for litters (ML and SL)
+  real :: K_ML, K_SL       ! Burned fractions of metabolic and structural litter
 
   ! Fire impacts on plants
-  real :: p_fire              ! Fire impacts on mortality (0~1)
-  real :: mu_fire, d_burned   ! fire-induced mortality (0–1) and number of bunred trees
-  real :: f_burned, f_remain  ! Fractions of burned and Survived fraction of trees or pools
+  real :: K_fire, m_burned    ! Fire impact on mortality (0~1), fire-induced mortality fraction
+  real :: d_burned, f_remain  ! number of burned trees, Survival fraction of trees or pools
   real :: Cfire, Cfast, Cslow ! C fluxes at fire
   real :: Nfire, Nfast, Nslow ! N fluxes at fire
+  real :: Wfire               ! W flux at fire
   integer :: i
 
   !  Frisk: Environmental fire probability, a function of environmental conditions
@@ -1696,19 +1700,25 @@ subroutine vegn_fire (vegn, deltat)
   ! ------- 2nd: Ignition probabilities of grasses and woody PFTs ------------
   f_grass= min(1.0, vegn%GrassCA)
   f_wood = min(1.0, vegn%TreeCA)
-  Ign_G0 = 0.0
-  Ign_W0 = 0.0
+  ! Crown-area weighted averages of IgniteP
+  Ign_G0 = 0.0; Ign_W0 = 0.0
+  CA_G   = 0.0; CA_W   = 0.0
   do i = 1, vegn%n_cohorts
     cc => vegn%cohorts(i)
     if(cc%layer > 2) cycle ! Skip the cohorts below the top 2 layers
+    CAcc = cc%Acrown * cc%nindivs
     associate ( sp => spdata(cc%species))
       if(sp%lifeform==0) then  ! grasses
-        Ign_G0 = max(Ign_G0, sp%IgniteP) ! Use the max IgniteP
+        Ign_G0 = Ign_G0 + sp%IgniteP * CAcc
+        CA_G   = CA_G + CAcc
       else                     ! trees
-        Ign_W0 = max(Ign_W0, sp%IgniteP)
+        Ign_W0 = Ign_W0 + sp%IgniteP * CAcc
+        CA_W   = CA_W + CAcc
       endif
     end associate
   enddo
+  if(CA_G > 0.0) Ign_G0 = Ign_G0 / CA_G
+  if(CA_W > 0.0) Ign_W0 = Ign_W0 / CA_W
   flmb_G  = Ign_G0 * f_grass
   flmb_W  = Ign_W0 * f_wood
   P_Ign   = 1.0 - (1.- flmb_G * Frisk)*(1. - flmb_W * Frisk)
@@ -1719,7 +1729,7 @@ subroutine vegn_fire (vegn, deltat)
   Fire_WD = r_Ign < flmb_W * Frisk ! Woody plant fire (canopy fire)
 
   ! ------- 3rd: fire impacts on cohorts and soil --------------
-  s_fireG = 0.0; s_fireW = 0.0
+  s_fireG = 0.0; s_fireW = 0.0; s_Litter = 0.0
   if(Fire_ON) then
     ! Grasses always start fires when Fire ON
     ! Grass fire severity (s_fireG), defined as a function of grass biomass
@@ -1728,50 +1738,46 @@ subroutine vegn_fire (vegn, deltat)
     s_fireG = min(1.0, (vegn%GrassBM / FSBM0)**2) ! grass fire severity if it happens
 
     ! Woody plants start fires only when Fire_WD
-    ! Woddy fire severity (s_fireW) is stochastic
+    ! Woody fire severity (s_fireW) is stochastic
     if(Fire_WD) then
       CALL RANDOM_NUMBER(r_WoodyS)
       r_WoodyS = 0.2 + 0.8 * r_WoodyS ! or r_WoodyS = 0.2 + 0.6 * r_WoodyS
       s_fireW = s0_max * MERGE(1.0, r_WoodyS, Do_FixedFireS)
     endif
+    s_Litter = max(s_fireG, s_fireW) ! severity for litters
 
     ! Go through each cohort
     Cfire = 0.0; Cfast = 0.0; Cslow = 0.0
-    Nfire = 0.0; Nfast = 0.0; Nslow = 0.0
+    Nfire = 0.0; Nfast = 0.0; Nslow = 0.0; Wfire = 0.0
     do i = 1, vegn%n_cohorts
       cc => vegn%cohorts(i)
       if(cc%nindivs <= min_nindivs) cycle ! --- Skip empty cohorts ----
       associate ( sp => spdata(cc%species))
-      
-      if(sp%lifeform > 0) then  ! Impact of fires on woody plants (how fires kill woody plants)
-        if(Fire_WD) then   ! tree canopy fire on themselves
-          p_fire = min(1.0, 1.25 * f_wood) * s_fireW
-        else                              ! grass fire impacts on woody plants
-          s_Tree = exp(-r_BK0 * f_bk*cc%dbh) ! (1. - cc%D_bark/(cc%D_bark+D_BK0)) ! tree's sensitivity 
-          p_fire  = f_grass * s_fireG * s_Tree
-        endif
-      else ! sp%lifeform == 0
-        p_fire = 1.0  ! Impact of fires on grasses (how they burn themselves)
+      if(sp%lifeform == 0) then ! Impact of fires on grasses (how they burn themselves)
+        K_fire = 1.0
+      else   ! Woody plants (how fires kill woody plants)
+        ! grass fire impacts on woody plants
+        s_Tree = exp(-r_BK0 * f_bk*cc%dbh) ! (1. - cc%D_bark/(cc%D_bark+D_BK0)) ! tree's sensitivity 
+        K_fire  = max(f_grass * s_fireG * s_Tree, min(1.0, 1.25 * f_wood) * s_fireW) ! canopy fire effects included, s_fireW=0 at .not. Fire_WD
       endif
-      ! Mortality rate of this cohort, grasses or woody plants
-      mu_fire = sp%mu0fire * p_fire
+      ! Fraction of burned individuals
+      m_burned = MAX(0.0, MIN(1.0, sp%mu0fire * K_fire ))
 
-      ! Update burned vegetation and litter
-      f_burned = MAX(0.0, MIN(1.0, mu_fire * deltat/seconds_per_year)) ! Burned fraction
-      d_burned = cc%nindivs * f_burned ! individuals / m2 or total burned in a cohort
-      ! Water in burned plants/tissues goes to first layer of soil
-      vegn%wcl(1) = vegn%wcl(1) + d_burned * (cc%W_lf+cc%W_sw+cc%W_hw)/(thksl(1)*1000.0)
+      ! individuals / m2 or total burned in a cohort
+      d_burned = cc%nindivs * m_burned
+      ! Water in burned plants/tissues (summed before grass tissues are reduced)
+      Wfire = Wfire + d_burned * (cc%W_lf+cc%W_sw+cc%W_hw)
       ! Burn plants according to their lifeforms
       if(sp%lifeform > 0) then  ! for woody plants
-        ! Burn all leaves and 20% stems
-        Cfire = Cfire + d_burned * (cc%OrganC(I_LF) + f_wood_burned*(cc%NSC + cc%OrganC(I_SW) + cc%OrganC(I_HW)))
-        Nfire = Nfire + d_burned * (cc%OrganN(I_LF) + f_wood_burned*(cc%NSN + cc%OrganN(I_SW) + cc%OrganN(I_HW)))
+        ! Burn all leaves and f_burnedWD of stems
+        Cfire = Cfire + d_burned * (cc%OrganC(I_LF) + f_burnedWD*(cc%NSC + cc%OrganC(I_SW) + cc%OrganC(I_HW)))
+        Nfire = Nfire + d_burned * (cc%OrganN(I_LF) + f_burnedWD*(cc%NSN + cc%OrganN(I_SW) + cc%OrganN(I_HW)))
         ! Roots, fecundity C and N, and 80% of NSC/NSN go to fine litter
-        Cfast = Cfast + d_burned * (cc%OrganC(I_RT) + (1.0 - f_wood_burned)*cc%NSC + cc%OrganC(I_SD))
-        Nfast = Nfast + d_burned * (cc%OrganN(I_RT) + (1.0 - f_wood_burned)*cc%NSN + cc%OrganN(I_SD))
+        Cfast = Cfast + d_burned * (cc%OrganC(I_RT) + (1.0 - f_burnedWD)*cc%NSC + cc%OrganC(I_SD))
+        Nfast = Nfast + d_burned * (cc%OrganN(I_RT) + (1.0 - f_burnedWD)*cc%NSN + cc%OrganN(I_SD))
         ! 80% of stems go to structural litter
-        Cslow = Cslow + d_burned * ((1.0 - f_wood_burned)*(cc%OrganC(I_SW) + cc%OrganC(I_HW)))
-        Nslow = Nslow + d_burned * ((1.0 - f_wood_burned)*(cc%OrganN(I_SW) + cc%OrganN(I_HW)))
+        Cslow = Cslow + d_burned * ((1.0 - f_burnedWD)*(cc%OrganC(I_SW) + cc%OrganC(I_HW)))
+        Nslow = Nslow + d_burned * ((1.0 - f_burnedWD)*(cc%OrganN(I_SW) + cc%OrganN(I_HW)))
         ! Update plant density
         cc%nindivs = cc%nindivs - d_burned
       else    ! For grasses
@@ -1780,7 +1786,7 @@ subroutine vegn_fire (vegn, deltat)
         Cfire = Cfire + d_burned * (cc%OrganC(I_LF) + cc%OrganC(I_SW) + cc%OrganC(I_HW))
         Nfire = Nfire + d_burned * (cc%OrganN(I_LF) + cc%OrganN(I_SW) + cc%OrganN(I_HW))
         ! Update cohort biomass pools only (no density changes for grasses)
-        f_remain = 1.0 - f_burned
+        f_remain = 1.0 - m_burned ! (cc%nindivs - d_burned)/cc%nindivs
         cc%OrganC(I_LF) = f_remain * cc%OrganC(I_LF)
         cc%OrganC(I_SW) = f_remain * cc%OrganC(I_SW)
         cc%OrganC(I_HW) = f_remain * cc%OrganC(I_HW)
@@ -1790,20 +1796,28 @@ subroutine vegn_fire (vegn, deltat)
         cc%W_lf  = f_remain * cc%W_lf
         cc%W_sw  = f_remain * cc%W_sw
         cc%W_hw  = f_remain * cc%W_hw
+        ! Leaf area follows the remaining leaf carbon
+        cc%Aleaf = BL2Aleaf(cc%OrganC(I_LF),cc)
+        cc%LAI   = Aleaf2LAI(vegn%CAI_L(Max(1,Min(cc%layer,CLmax))),cc)
       endif
       end associate
     enddo
 
+    ! Release water in burned plants/tissues to the soil
+    vegn%W_return = vegn%W_return + Wfire
+
     ! C and N fluxes due to fire
-    vegn%C_burned = Cfire + f_fine_burned*vegn%SOC(1)+f_wood_burned*vegn%SOC(2) ! Burned litter: 70% of fine litter and 20% of coarse litter are burned
-    vegn%Nm_Fire  = Nfire + f_fine_burned*vegn%SON(1)+f_wood_burned*vegn%SON(2)
+    K_ML = f_burnedML * s_Litter
+    K_SL = f_burnedSL * s_Litter
+    vegn%C_burned = Cfire + K_ML*vegn%SOC(1)+K_SL*vegn%SOC(2) ! Burned litter: 70% of metabolic litter and 20% of structural litter are burned
+    vegn%Nm_Fire  = Nfire + K_ML*vegn%SON(1)+K_SL*vegn%SON(2)
 
     ! Update mineralN and Litter C & N pools
     vegn%mineralN = vegn%mineralN + vegn%Nm_Fire
-    vegn%SOC(1) = (1.0-f_fine_burned)*vegn%SOC(1) + Cfast
-    vegn%SON(1) = (1.0-f_fine_burned)*vegn%SON(1) + Nfast
-    vegn%SOC(2) = (1.0-f_wood_burned)*vegn%SOC(2) + Cslow
-    vegn%SON(2) = (1.0-f_wood_burned)*vegn%SON(2) + Nslow
+    vegn%SOC(1) = (1.0-K_ML)*vegn%SOC(1) + Cfast
+    vegn%SON(1) = (1.0-K_ML)*vegn%SON(1) + Nfast
+    vegn%SOC(2) = (1.0-K_SL)*vegn%SOC(2) + Cslow
+    vegn%SON(2) = (1.0-K_SL)*vegn%SON(2) + Nslow
 
     ! Annual N from plants to soil
     vegn%NorgP2S = vegn%NorgP2S + Nfast + Nslow
@@ -1909,8 +1923,8 @@ subroutine plant2soil(vegn,cc,deadtrees)
      loss_fine    = deadtrees * (cc%nsc + cc%facuC + cc%OrganC(I_SD) + cc%OrganC(I_RT) + cc%Aleaf*LMAmin)
      lossN_coarse = deadtrees * (cc%OrganN(I_HW) + cc%OrganN(I_SW)   + cc%OrganN(I_LF) - cc%Aleaf*sp%LNbase)
      lossN_fine   = deadtrees * (cc%OrganN(I_RT)+cc%OrganN(I_SD) + cc%NSN   + cc%Aleaf*sp%LNbase)
-     ! Assume water in plants goes to first layer of soil
-     vegn%wcl(1) = vegn%wcl(1) +  deadtrees * (cc%W_lf+cc%W_sw+cc%W_hw)/(thksl(1)*1000.0)
+     ! Release water in dead plants to the soil
+     vegn%W_return = vegn%W_return + deadtrees * (cc%W_lf+cc%W_sw+cc%W_hw)
      ! Plant C and N go to litter pools
      vegn%SOC(1) = vegn%SOC(1) + fsc_fine *loss_fine + fsc_wood *loss_coarse
      vegn%SOC(2) = vegn%SOC(2) + (1.0-fsc_fine)*loss_fine + (1.0-fsc_wood)*loss_coarse
@@ -3005,9 +3019,14 @@ subroutine reset_grass_cohorts(vegn, DoReset)
         totC = sp%s0_plant
         totN = spN(isp) / nindivs
         call setup_seedling(cc, totC, totN)
-        ! Old plant water goes to the first soil layer, minus what the seedlings hold
+        ! Old plant water, minus what the seedlings hold, is released to the soil.
+        ! If the seedlings hold more, the difference comes from the first soil layer
         Wnew = nindivs * (cc%W_lf + cc%W_sw + cc%W_hw)
-        vegn%wcl(1) = vegn%wcl(1) + (Wold - Wnew)/(thksl(1)*1000.0)
+        if (Wold > Wnew) then
+          vegn%W_return = vegn%W_return + (Wold - Wnew)
+        else
+          vegn%wcl(1) = vegn%wcl(1) + (Wold - Wnew)/(thksl(1)*1000.0)
+        endif
         ! Leaf on at the start of a growing season; otherwise keep the old status
         if (cc%firstday) then
           cc%status = LEAF_ON
@@ -3320,11 +3339,11 @@ subroutine vegn_Wood_turnover(vegn)
      vegn%NorgP2S = vegn%NorgP2S + lossN_fine + lossN_coarse
 
 #ifdef Hydro_test
-     ! Assume water in plants goes to first layer of soil
-     vegn%wcl(1) = vegn%wcl(1) + cc%nindivs * &
+     ! Release water in lost plant tissues to the soil
+     vegn%W_return = vegn%W_return + cc%nindivs * &
                    (cc%W_lf * dBL /(cc%OrganC(I_LF) + dBL) + &
                     cc%W_sw * dCSW/(cc%OrganC(I_SW) + dCSW)+ &
-                    cc%W_hw * dCHW/(cc%OrganC(I_HW) + dCHW))/(thksl(1)*1000.0)
+                    cc%W_hw * dCHW/(cc%OrganC(I_HW) + dCHW))
 #endif
 
     END ASSOCIATE

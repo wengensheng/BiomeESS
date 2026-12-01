@@ -258,8 +258,10 @@ subroutine SoilWaterDynamics(forcing, vegn)    !outputs
     WaterBudgetL = 0.0
     WaterBudgetL(1) = WaterBudgetL(1) - vegn%evap
 
-    !! soil water refill by precipitation and leaking from upper to lower layers
-    W_refill =  max(0.0, forcing%rain*step_seconds)
+    !! soil water refill by precipitation, water released by plants, and leaking
+    !! from upper to lower layers
+    W_refill =  max(0.0, forcing%rain*step_seconds) + vegn%W_return
+    vegn%W_return = 0.0
     LeakW(:) = 0.0
     do i=1, soil_L
       ! for non-leak setting (WaterLeakRate = 0.0) when rainfall is zero

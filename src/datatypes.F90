@@ -553,6 +553,7 @@ module datatypes
     real :: evap    ! kg m-2 per unit fast time step (mm/hour)
     real :: transp  ! kg m-2 hour-1
     real :: runoff  ! Water runoff of the veg tile, unit?
+    real :: W_return = 0.0 ! kg m-2, water released by plants, not yet in soil
     real :: thetaS  ! moisture index (ws - wiltpt)/(fldcap - wiltpt)
     real :: wcl(soil_L)       ! volumetric soil water content for each layer
     real :: freewater(soil_L) ! Available water in each layer
@@ -794,8 +795,9 @@ module datatypes
   real :: f_bk         = 0.1105! coefficient of bark thickness, Hoffmann et al. 2012.
   ! shrubs: Y=1.105*X^1.083; trees: Y=0.31*X^1.276 for (Y:mm, X:cm)
   real :: r_BK0        = 240.0! bark resistance, exponential equation, 120 --> 0.006 m of bark
-  real :: f_wood_burned= 0.2   ! Burned fraction for woody biomass and structural litter
-  real :: f_fine_burned= 0.7   ! Burned fraction for fine litter
+  real :: f_burnedWD   = 0.4   ! Burned fraction for woody biomass
+  real :: f_burnedSL   = 0.2   ! Burned fraction for structural litter
+  real :: f_burnedML   = 0.7   ! Burned fraction for fine litter
 
   ! Harvest parameters
   integer :: HV_freq = 10 ! Harvest frequency (years)
@@ -1200,7 +1202,7 @@ module datatypes
   CH4_alpha, CH4_beta_ox, CH4_wfps0, CH4_wfps1,                 &
   ! Fire model parameters, updated 11/25/2025
   EnvF0,MI0Fire,FSBM0,A_MI,f_bk,r_BK0,IgniteP,mu0fire,s0_max,   &
-  f_wood_burned, f_fine_burned,                                 &
+  f_burnedWD, f_burnedSL, f_burnedML,                           &
   ! Harvest parameters
   HV_freq, HV_minD, HV_frac,f_HV_BM
 

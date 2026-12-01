@@ -270,7 +270,7 @@ module BiomeE_mod
           call vegn_hydraulic_states(vegn,real(seconds_per_year))
 
           ! Fire disturbance
-          if(do_fire) call vegn_fire(vegn,real(seconds_per_year))
+          if(do_fire) call vegn_fire(vegn)
           if(do_harvest) call vegn_harvest (vegn)
 
 #ifdef SingleTreeTest
