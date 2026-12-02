@@ -155,11 +155,11 @@ module io_mod
   subroutine Read_ForcingData(fdata,forcingData,datalines,data_days,data_yrs,step_hour)
     implicit none
     character(len=*),intent(in) :: fdata
-    type(climate_data_type),pointer,intent(inout) :: forcingData(:)
+    type(climate_data_type),allocatable,intent(inout) :: forcingData(:)
     integer,intent(inout) :: datalines,data_days,data_yrs
     real, intent(inout)   :: step_hour
     !------------local var -------------------
-    type(climate_data_type), pointer :: climateData(:)
+    type(climate_data_type), allocatable :: climateData(:)
     character(len=80)  commts
 
 #ifdef FACE_run
@@ -325,7 +325,7 @@ module io_mod
       climateData(i)%N_input   = N_input                ! kgN m-2 yr-1
 
     enddo
-    forcingData => climateData
+    call move_alloc(climateData, forcingData)
     datalines = totlines
     data_days = ndays
     data_yrs  = nyear
@@ -345,11 +345,11 @@ module io_mod
   ! for reading in NACP site synthesis forcing
   subroutine read_NACPforcing(forcingData,datalines,data_days,data_yrs,step_hour)
     implicit none
-    type(climate_data_type),pointer,intent(inout) :: forcingData(:)
+    type(climate_data_type),allocatable,intent(inout) :: forcingData(:)
     integer,intent(inout) :: datalines,data_days,data_yrs
     real, intent(inout)   :: step_hour
     !------------local var -------------------
-    type(climate_data_type), pointer :: climateData(:)
+    type(climate_data_type), allocatable :: climateData(:)
     character(len=80)  commts
     integer, parameter :: niterms=15       ! NACP site forcing
     integer, parameter :: ilines=22*366*48 ! the maxmum records
@@ -419,7 +419,7 @@ module io_mod
       climateData(i)%soilwater = 0.8    ! soil moisture, vol/vol
       climateData(i)%N_input   = N_input ! kgN m-2 yr-1
     enddo
-    forcingData => climateData
+    call move_alloc(climateData, forcingData)
     write(*,*)"runID:  ", runID
     write(*,*)"forcing: hours,days,years", datalines,data_days,data_yrs
 
@@ -435,7 +435,7 @@ module io_mod
     character(len=*),intent(in) :: fdata ! Base climate data
     character(len=*),intent(in) :: fPaleoP,fPaleoT ! Paleo inversion data
     integer,intent(in) :: iDraw
-    type(climate_data_type),pointer,intent(inout) :: forcingData(:)
+    type(climate_data_type),allocatable,intent(inout) :: forcingData(:)
     integer,intent(inout) :: datalines,data_days,data_yrs
     real, intent(inout)   :: step_hour
 
@@ -447,8 +447,8 @@ module io_mod
     integer, parameter :: MonthDays(12)=(/31,28,31,30,31,30,31,31,30,31,30,31/)
     character(len=160)  commts,PaleoPfile,PaleoTfile,fname3
     character(len=10)  mAbv,DrawID
-    type(climate_data_type), pointer :: climateData(:)
-    real, pointer :: monthlyP(:,:),monthlyT(:,:)
+    type(climate_data_type), allocatable :: climateData(:)
+    real, allocatable :: monthlyP(:,:),monthlyT(:,:)
     real, dimension(PaleoMonths,N_draws) :: PaleoP, PaleoT
     real :: fPrcp, dTmp
     integer :: PaleoForcingLines
@@ -532,9 +532,8 @@ module io_mod
       !if(iBY==data_yrs)write(*,*)'iY,iLine:',iY,iLine
     enddo     ! years
     deallocate(monthlyP,monthlyT)
-    deallocate(forcingdata)
     ! Update data array for model run
-    forcingData => climateData
+    call move_alloc(climateData, forcingData)
     datalines = iLine
     data_days = PaleoYears * 365
     data_yrs   = PaleoYears

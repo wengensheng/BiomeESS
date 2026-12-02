@@ -672,17 +672,17 @@ module datatypes
   type :: soil_tile_type
     integer :: tag ! kind of the soil
     type(soil_pars_type) :: pars
-    type(soil_prog_type), pointer :: prog(:)
-    real,                 pointer :: w_fc(:)
-    real,                 pointer :: w_wp(:)
+    type(soil_prog_type) :: prog(soil_L)
+    real                  :: w_fc(soil_L)
+    real                  :: w_wp(soil_L)
     !real :: Eg_part_ref
     !real :: z0_scalar
     ! data that were local to soil.f90
-    real, pointer :: heat_capacity_dry(:)
-    real, pointer :: e(:),f(:)
+    real :: heat_capacity_dry(soil_L)
+    real :: e(soil_L), f(soil_L)
     ! added to avoid recalculation of soil hydraulics in case of Darcy uptake
     real          :: uptake_T ! update temperature from previous time step
-    real, pointer :: psi(:) ! soil water potential
+    real :: psi(soil_L) ! soil water potential
   end type soil_tile_type
 
   !Forcing data type
@@ -707,7 +707,7 @@ module datatypes
   !-------------Vars for the model -------------
   type(land_grid_type), pointer :: land ! Land grid
   ! Input forcing data
-  type(climate_data_type), pointer :: forcingData(:)
+  type(climate_data_type), allocatable :: forcingData(:)
   ! output files
   integer :: fno1=211, fno2=212, fno3=213,fno4=214, fno5=215, fno6=216
 
@@ -1080,7 +1080,7 @@ module datatypes
   real    :: GridVC(N_Vegs) = 0.0 ! For WIE-MIP, vegetation cover percentage
   real    :: GridFM(FM_Yrs) = 0.0 ! Farm land ratio, 1176 years
 
-  type(grid_initial_type), pointer :: LandGrid(:) => null()
+  type(grid_initial_type), allocatable :: LandGrid(:)
   integer,allocatable     :: GridLonLat(:)     ! LonLat
   real,allocatable,target :: GridVegT(:,:)     ! Grid vegetation composition
   real,allocatable,target :: GridFarm(:,:)     ! (FM_Yrs,N_VegGrids)

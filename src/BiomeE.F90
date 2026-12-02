@@ -387,10 +387,7 @@ subroutine BiomeE_end
   endif
 
   !------------ Release forcing data
-  if (associated(forcingData)) then
-    deallocate(forcingData)
-    nullify(forcingData)
-  endif
+  if (allocated(forcingData)) deallocate(forcingData)
 end subroutine BiomeE_end
 
 !----------------------------------------------------------------------------

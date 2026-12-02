@@ -136,7 +136,7 @@ subroutine ReadNCfiles (cru_path, veg_path, ndp_path,file_exists)
     call unzip_gzip_file(trim(fgz), ok=unzip_ok)
     if (.not. unzip_ok) then
       file_exists = .false.
-      forcingData => null()
+      if (allocated(forcingData)) deallocate(forcingData)
       write (*, '("ReadNCfiles: unzip failed for ", a)') trim(fcru)//'.gz'
       return
     endif
@@ -251,7 +251,7 @@ subroutine ReadNCfiles (cru_path, veg_path, ndp_path,file_exists)
         call unzip_gzip_file(trim(fgz), ok=unzip_ok)
         if (.not. unzip_ok) then
           file_exists = .false.
-          forcingData => null()
+          if (allocated(forcingData)) deallocate(forcingData)
           write (*, '("read_hourlyIntp: unzip failed for ", a)') trim(fgz)
           return
         endif
@@ -302,7 +302,7 @@ subroutine Write_6hourly(LandGrid)
   ! when it interpolates). The columns are the values stored in ClimData: tmp (K), pre (mm per 6 hours), tswrf (J m-2
   ! per 6 hours), spfh, pres (Pa), ugrd, vgrd (m s-1), and N input (kgN m-2 yr-1).
   implicit none
-  type(grid_initial_type), pointer, intent(in) :: LandGrid
+  type(grid_initial_type), intent(in) :: LandGrid
   real, pointer     :: GridData(:,:)
   character(len=256):: command, fout
   character(len=6)  :: GridStr
@@ -329,11 +329,11 @@ end subroutine Write_6hourly
 !=============================================================================
 subroutine CRU_Interpolation(LandGrid,forcingData)
   implicit none
-  type(grid_initial_type), pointer, intent(in) :: LandGrid
-  type(climate_data_type), pointer :: forcingData(:) ! output
+  type(grid_initial_type), intent(in) :: LandGrid
+  type(climate_data_type), allocatable, intent(out) :: forcingData(:) ! output
 
   !---------- local variables ------------------
-  type(climate_data_type), pointer :: climateData(:) ! will be pointed by forcingData
+  type(climate_data_type), allocatable :: climateData(:)
   character(len=256):: command, fout   ! For testing output
   character(len=6)  :: GridStr  ! Used in output file name
   real, pointer     :: GridData(:,:)
@@ -495,7 +495,7 @@ subroutine CRU_Interpolation(LandGrid,forcingData)
      climateData(i)%soilwater = 0.8    ! soil moisture, vol/vol
      climateData(i)%N_input = LandGrid%N_input
   enddo
-  forcingData => climateData
+  call move_alloc(climateData, forcingData)
   datalines = totalL
   data_days = totyr * 365
   data_yrs   = totyr
@@ -513,9 +513,9 @@ subroutine CRU_Interpolation(LandGrid,forcingData)
     write(forcing_unit,*)'Swdown,Tair,RH,RAIN,WIND,PRESSURE,Ndpst'
     do i=1,totalL
         write(forcing_unit,'(7(E15.8,","))') &
-          climateData(i)%radiation,climateData(i)%Tair,climateData(i)%RH,  &
-          climateData(i)%rain,climateData(i)%windU,climateData(i)%P_air,   &
-          climateData(i)%N_input
+          forcingData(i)%radiation,forcingData(i)%Tair,forcingData(i)%RH,  &
+          forcingData(i)%rain,forcingData(i)%windU,forcingData(i)%P_air,   &
+          forcingData(i)%N_input
     enddo
     close(forcing_unit)
     command = 'gzip -f ' // trim(fout)
@@ -546,7 +546,7 @@ subroutine Release_grid_memory()
 #ifdef Use_6hourlyData
   if(allocated(CRUtime))  deallocate(CRUtime)
   if(allocated(ClimData)) deallocate(ClimData)
-  if(associated(LandGrid)) deallocate(LandGrid)
+  if(allocated(LandGrid)) deallocate(LandGrid)
 #endif
 #ifndef Use_GridCellData
   !deallocate(CRUData)
@@ -699,7 +699,7 @@ subroutine read_6hourlyCRU(fpath,fprefix,GridID,m,year0,year1,file_exists)
   totL  = N_yrs * Ntime
 
   ! Set up LandGrid(1) and the work arrays (allocated once, reused for each grid)
-  if(.not. associated(LandGrid)) allocate(LandGrid(1))
+  if(.not. allocated(LandGrid)) allocate(LandGrid(1))
   if(allocated(ClimData))then
     if(size(ClimData,1) /= totL) deallocate(ClimData)
   endif
@@ -757,11 +757,11 @@ end subroutine read_6hourlyCRU
 subroutine read_hourlyIntp(fpath,fprefix,GridID,year0,year1,forcingData,file_exists)
   character(len=*),intent(in) :: fpath,fprefix
   integer, intent(in) :: GridID, year0, year1
-  type(climate_data_type), pointer :: forcingData(:)
+  type(climate_data_type), allocatable, intent(out) :: forcingData(:)
   logical, intent(out) :: file_exists
 
   !------------local var -------------------
-  type(climate_data_type), pointer :: climateData(:)
+  type(climate_data_type), allocatable :: climateData(:)
   character(len=250) :: command, climfile, fname
   character(len=6)  :: commts, GridStr
 #ifdef WIEMIP_setting
@@ -785,7 +785,7 @@ subroutine read_hourlyIntp(fpath,fprefix,GridID,year0,year1,forcingData,file_exi
   ! Check gz exists
   inquire(file=trim(climfile)//'.gz', exist=file_exists)
   if (.not. file_exists) then
-    forcingData => null()
+    if (allocated(forcingData)) deallocate(forcingData)
     write (*, '("read_hourlyIntp: ", a, " does not exist")') trim(climfile)//'.gz'
     return
   endif
@@ -794,7 +794,7 @@ subroutine read_hourlyIntp(fpath,fprefix,GridID,year0,year1,forcingData,file_exi
   call unzip_gzip_file(trim(climfile)//'.gz', ok=unzip_ok)
   if (.not. unzip_ok) then
     file_exists = .false.
-    forcingData => null()
+    if (allocated(forcingData)) deallocate(forcingData)
     write (*, '("read_hourlyIntp: unzip failed for ", a)') trim(climfile)//'.gz'
     return
   endif
@@ -813,7 +813,7 @@ subroutine read_hourlyIntp(fpath,fprefix,GridID,year0,year1,forcingData,file_exi
   open(newunit=u, file=climfile, status='old', action='read', iostat=istat2)
   if (istat2 /= 0) then
     file_exists = .false.
-    forcingData => null()
+    if (allocated(forcingData)) deallocate(forcingData)
     write (*, '("read_hourlyIntp: cannot open ", a, ", iostat=", I0)') trim(climfile), istat2
     deallocate(input_data, timecols)
     return
@@ -823,7 +823,7 @@ subroutine read_hourlyIntp(fpath,fprefix,GridID,year0,year1,forcingData,file_exi
   read(u,'(a160)', iostat=istat2) commts
   if (istat2 /= 0) then
     file_exists = .false.
-    forcingData => null()
+    if (allocated(forcingData)) deallocate(forcingData)
     write (*, '("read_hourlyIntp: failed reading header from ", a, ", iostat=", I0)') trim(climfile), istat2
     close(u)
     deallocate(input_data, timecols)
@@ -851,7 +851,7 @@ subroutine read_hourlyIntp(fpath,fprefix,GridID,year0,year1,forcingData,file_exi
     write (*, '("In read_hourlyIntp, File ",a," is shorter than needed: lines: ",I12)') trim(fname), m
     file_exists = .false.
     deallocate(input_data, timecols)
-    forcingData => null()
+    if (allocated(forcingData)) deallocate(forcingData)
     return
   endif
 
@@ -891,7 +891,7 @@ subroutine read_hourlyIntp(fpath,fprefix,GridID,year0,year1,forcingData,file_exi
 #endif
   enddo
 
-  forcingData => climateData
+  call move_alloc(climateData, forcingData)
   write(*,*)"forcing from interpolated: hours,days,years", datalines,data_days,data_yrs
 
   ! Release memory
