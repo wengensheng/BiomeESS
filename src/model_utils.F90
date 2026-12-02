@@ -22,7 +22,7 @@ contains
   ! Hourly fluxes sum to daily, 06/14/2026
   subroutine vegn_hourly_sum(vegn,forcing)
     implicit none
-    type(vegn_tile_type), intent(inout) :: vegn
+    type(vegn_tile_type), target, intent(inout) :: vegn
     type(climate_data_type),intent(in):: forcing
     !-------local var ------
     type(cohort_type), pointer :: cc    ! current cohort
@@ -64,7 +64,7 @@ contains
   ! Daily fluxes sum to yearly, 06/14/2026
   subroutine vegn_daily_sum(vegn)
     implicit none
-    type(vegn_tile_type), intent(inout) :: vegn
+    type(vegn_tile_type), target, intent(inout) :: vegn
     !-------local var ------
     type(cohort_type), pointer :: cc    ! current cohort
     integer :: i
@@ -128,7 +128,7 @@ contains
   ! Weng, 2021-06-02
   subroutine vegn_sum_tile(vegn)
     implicit none
-    type(vegn_tile_type), intent(inout) :: vegn
+    type(vegn_tile_type), target, intent(inout) :: vegn
 
     type(cohort_type),pointer :: cc
     real :: BMG

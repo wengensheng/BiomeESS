@@ -509,9 +509,9 @@ module datatypes
     integer :: n_initialCC = 0
     integer :: n_years   = 0
     integer :: n_canopycc = 0
-    type(cohort_type), pointer :: cohorts(:)=>NULL()
-    type(cohort_type), pointer :: initialCC(:)=>NULL()
-    type(ani_cohort_type), pointer :: ani_cohorts(:) => NULL()
+    type(cohort_type), allocatable :: cohorts(:)
+    type(cohort_type), allocatable :: initialCC(:)
+    type(ani_cohort_type), allocatable :: ani_cohorts(:)
     integer :: n_ani_cohorts = 0
     type(vegn_tile_type), pointer :: prev => null() ! Pointer to the older vegn tile
     type(vegn_tile_type), pointer :: next => null() ! Pointer to the younger vegn tile

@@ -370,21 +370,12 @@ subroutine BiomeE_end
     do while (associated(vegn))
       pveg => vegn%next
 
-      if (associated(vegn%cohorts)) then
-        deallocate(vegn%cohorts)
-        nullify(vegn%cohorts)
-      endif
+      if (allocated(vegn%cohorts)) deallocate(vegn%cohorts)
 
-      if (associated(vegn%initialCC)) then
-        deallocate(vegn%initialCC)
-        nullify(vegn%initialCC)
-      endif
+      if (allocated(vegn%initialCC)) deallocate(vegn%initialCC)
 
 #ifdef DO_ANIMAL
-      if (associated(vegn%ani_cohorts)) then
-        deallocate(vegn%ani_cohorts)
-        nullify(vegn%ani_cohorts)
-      endif
+      if (allocated(vegn%ani_cohorts)) deallocate(vegn%ani_cohorts)
 #endif
 
       deallocate(vegn)

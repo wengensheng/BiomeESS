@@ -451,10 +451,6 @@ contains
     do itile = 1, ntiles
 
       allocate(vegn)
-      ! Initialise all pointer members to null so deallocation is safe
-      nullify(vegn%cohorts)
-      nullify(vegn%initialCC)
-      nullify(vegn%ani_cohorts)
       nullify(vegn%prev)
       nullify(vegn%next)
       vegn%n_initialCC = 0

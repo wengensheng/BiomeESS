@@ -798,7 +798,7 @@ module io_mod
 ! Hourly fluxes sum to daily
   subroutine hourly_diagnostics(vegn,forcing,iyears,idoy,ihour,iday)
     implicit none
-    type(vegn_tile_type), intent(inout) :: vegn
+    type(vegn_tile_type), target, intent(inout) :: vegn
     type(climate_data_type),intent(in):: forcing
     integer, intent(in) :: iyears,idoy,ihour,iday
 
@@ -839,7 +839,7 @@ module io_mod
 !========================================================================================
   subroutine daily_diagnostics(vegn,iyears,idoy,iday,MonthDays)
     implicit none
-    type(vegn_tile_type), intent(inout) :: vegn
+    type(vegn_tile_type), target, intent(inout) :: vegn
     integer, intent(in) :: iyears,idoy,iday
     integer, intent(in) :: MonthDays(0:12)
     !-------local var ------
@@ -914,7 +914,7 @@ module io_mod
 !==================================================================================================
   subroutine annual_diagnostics(vegn, iyears)
     implicit none
-    type(vegn_tile_type), intent(inout) :: vegn
+    type(vegn_tile_type), target, intent(inout) :: vegn
     integer, intent(in) :: iyears
 
     ! --------local var --------
@@ -1092,7 +1092,7 @@ module io_mod
     ! Write one CSV row per animal cohort to fno7 (_Animal_yearly.csv),
     ! then reset annual accumulators. Follows the pattern of annual_diagnostics.
     implicit none
-    type(vegn_tile_type), intent(inout) :: vegn
+    type(vegn_tile_type), target, intent(inout) :: vegn
     integer,              intent(in)    :: iyears
 
     integer :: i

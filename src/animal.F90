@@ -225,7 +225,7 @@ subroutine ani_plant_intake(ac, vegn, intake_ind, intake_tot, C_removed_tot)
   ! cc%brsC and cc%brsN record the daily leaf C and N eaten from each plant cohort.
   implicit none
   type(ani_cohort_type), target, intent(inout) :: ac
-  type(vegn_tile_type),          intent(inout) :: vegn
+  type(vegn_tile_type), target,          intent(inout) :: vegn
   real,                          intent(out)   :: intake_ind    ! kg C ind-1 day-1
   real,                          intent(out)   :: intake_tot    ! kg C m-2  day-1
   real,                          intent(out)   :: C_removed_tot ! kg C m-2  day-1 (leaves only)
@@ -308,7 +308,7 @@ subroutine ani_prey_intake(ac, vegn, intake_ind, intake_tot)
   ! Prey density is reduced proportionally to prey C removed.
   implicit none
   type(ani_cohort_type), target, intent(inout) :: ac
-  type(vegn_tile_type),          intent(inout) :: vegn
+  type(vegn_tile_type), target,          intent(inout) :: vegn
   real,                          intent(out)   :: intake_ind   ! kg C ind-1 day-1
   real,                          intent(out)   :: intake_tot   ! kg C m-2  day-1
 
@@ -362,7 +362,7 @@ subroutine ani_reproduction(vegn)
   ! the existing cohort at adult body size (density-only increase).
 
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   integer :: i
   real    :: annual_intake_ind, r_repro, C_maint

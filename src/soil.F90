@@ -346,7 +346,7 @@ subroutine SoilWaterDynamics(forcing, vegn)    !outputs
 ! Calculate soil water uptake by plants and supply for transpiration
   subroutine SoilWaterSupply(vegn) ! forcing,
     !type(climate_data_type),intent(in):: forcing
-    type(vegn_tile_type), intent(inout) :: vegn
+    type(vegn_tile_type), target, intent(inout) :: vegn
 
     !----- local var --------------
     type(cohort_type),pointer :: cc
@@ -454,7 +454,7 @@ subroutine SoilWaterDynamics(forcing, vegn)    !outputs
 ! 07/07/2022, Weng
 ! Update soil water by deducting transpiration
   subroutine SoilWaterTranspUpdate(vegn)
-    type(vegn_tile_type),intent(inout) :: vegn
+    type(vegn_tile_type), target,intent(inout) :: vegn
 
     !----- local var --------------
     type(cohort_type),pointer :: cc
@@ -492,7 +492,7 @@ subroutine SoilWaterDynamics(forcing, vegn)    !outputs
   subroutine soil_data_beta(soil, vegn, soil_beta, soil_water_supply, &
     soil_uptake_T )
     type(soil_tile_type), intent(in)    :: soil
-    type(vegn_tile_type), intent(inout) :: vegn
+    type(vegn_tile_type), target, intent(inout) :: vegn
     real, intent(out) :: soil_beta(:) ! relative water availability, used only in VEGN_PHOT_SIMPLE treatment
     real, intent(out) :: soil_water_supply(:) ! max rate of water supply to roots, kg/(indiv s)
     real, intent(out) :: soil_uptake_T(:) ! an estimate of temperature of the water

@@ -116,7 +116,7 @@ subroutine vegn_photosynthesis(forcing, vegn)
   implicit none
 
   type(climate_data_type), intent(in)    :: forcing
-  type(vegn_tile_type),    intent(inout) :: vegn
+  type(vegn_tile_type), target,    intent(inout) :: vegn
 
   !----- local var --------------
   type(cohort_type), pointer :: cc
@@ -579,7 +579,7 @@ end subroutine twostream
 subroutine vegn_respiration(forcing,vegn)
   implicit none
   type(climate_data_type),intent(in)  :: forcing
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   !---------local var ---------
   type(cohort_type), pointer :: cc
@@ -628,7 +628,7 @@ end subroutine vegn_respiration
 subroutine vegn_N_fixation(forcing,vegn)
   implicit none
   type(climate_data_type),intent(in)  :: forcing
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   !---------local var ---------
   type(cohort_type), pointer :: cc
@@ -698,7 +698,7 @@ end subroutine vegn_N_fixation
 ! Weng, 2016-11-28
 subroutine vegn_N_uptake(vegn, tsoil)
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
   real, intent(in) :: tsoil ! average temperature of soil, degK
 
   !-------local var
@@ -770,7 +770,7 @@ end subroutine vegn_N_deposition
 !                   staying in the first layer
 subroutine vegn_age (vegn,t_yr) ! daily
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
   real, intent(in) :: t_yr ! step length (year), 1.0/365.0
 
   !----- local var --------------
@@ -793,7 +793,7 @@ end subroutine vegn_age
 subroutine vegn_phenology(vegn)  ! daily step
   ! Updated by Weng, 06-04-2021
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   ! ---- local vars
   type(cohort_type), pointer :: cc
@@ -991,7 +991,7 @@ subroutine vegn_growth(vegn)
   ! updates cohort biomass pools, LAI, and height using accumulated
   ! C_growth and bHW_gain
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   ! ---- local vars
   type(cohort_type), pointer :: cc    ! current cohort
@@ -1187,7 +1187,7 @@ end subroutine update_max_LFR_NSN
 !============================================================================
 subroutine vegn_tissue_turnover(vegn)
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   !-------local var
   type(cohort_type), pointer :: cc    ! current cohort
@@ -1259,7 +1259,7 @@ subroutine vegn_cohort_update(vegn)
   ! Update derived variables of cohorts at daily time step
   ! after daily growth and tissue turnover, 12/04/2025
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   !-------local var----------
   type(cohort_type), pointer :: cc    ! current cohort
@@ -1307,7 +1307,7 @@ subroutine grass_thinning(vegn)
   ! Kill extra grasses in each canopy layer, 12/03/2025
   ! Grass crown area (leaf-on grasses) in any layer is limited to MaxGrassCA
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   ! ---- local vars -------------
   type(cohort_type), pointer :: cc    ! current cohort
@@ -1350,7 +1350,7 @@ end subroutine grass_thinning ! daily
 ! Starvation due to low NSC or NSN, daily
 subroutine vegn_daily_starvation (vegn)
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   ! ---- local vars --------
   real :: deathrate ! mortality rate, 1/year
@@ -1386,7 +1386,7 @@ subroutine vegn_reproduction (vegn)
   ! Reproduction of each canopy cohort, yearly time step
   ! calculate the new cohorts' density, size, and biomass
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   ! ---- local vars
   type(cohort_type), pointer :: cc ! parent and child cohort pointers
@@ -1600,7 +1600,7 @@ end function
 subroutine vegn_nat_mortality (vegn, deltat)
   ! TODO: update background mortality rate as a function of wood density (Weng, Jan. 07 2017)
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
   real, intent(in) :: deltat ! seconds since last mortality calculations, s
 
   ! ---- local vars
@@ -1625,7 +1625,7 @@ end subroutine vegn_nat_mortality
 ! Starvation due to low NSC and annual NPP
 subroutine vegn_annual_starvation (vegn)
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   ! ---- local vars --------
   real :: deathrate ! mortality rate, 1/year
@@ -1657,7 +1657,7 @@ end subroutine vegn_annual_starvation
 !========================= Fire =========================
 subroutine vegn_fire (vegn)
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   ! ---- local vars
   type(cohort_type), pointer :: cc => null()
@@ -1843,7 +1843,7 @@ end subroutine vegn_fire
 ! Parameters: HV_freq, HV_minD, HV_frac
 subroutine vegn_harvest (vegn)
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   ! ---- local vars
   type(cohort_type), pointer :: cc => null()
@@ -1993,7 +1993,7 @@ subroutine vegn_hydraulic_states(vegn, deltat)
   ! Update plant hydraulic states, yearly time step
   ! Author: Ensheng Weng, 2021-03-15, updated 2023-10-8
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
   real, intent(in) :: deltat ! seconds since last mortality calculations, s
 
   ! ---- local vars
@@ -2106,7 +2106,7 @@ end subroutine vegn_hydraulic_states
 subroutine Plant_water_dynamics_linear(vegn)     ! forcing,
   !type(climate_data_type),intent(in):: forcing
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   !----- local var --------------
   type(cohort_type),pointer :: cc
@@ -2211,7 +2211,7 @@ subroutine vegn_SW2HW_hydro(vegn)
   ! Coverstion of sapwood to heartwood, yearly time step
   ! Author: Ensheng Weng, 2023-10-08
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   ! ---- local vars
   type(cohort_type), pointer :: cc => null()
@@ -2255,7 +2255,7 @@ subroutine vegn_SW2HW_fixedHv(vegn)
   ! Coverstion of sapwood to heartwood by fixed Hv, yearly time step
   ! from LM3-PPA, Weng, 08-19-2022
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   ! ---- local vars
   type(cohort_type), pointer :: cc => null()
@@ -2534,12 +2534,11 @@ end function NewWoodKx
 !============= Vegetation initializations =====================
 subroutine initialize_vegn_tile(vegn)
    implicit none
-   type(vegn_tile_type),intent(inout) :: vegn
+   type(vegn_tile_type), target,intent(inout) :: vegn
 
    !--------local vars -------
-   type(cohort_type),dimension(:), pointer :: cc => null()
    type(cohort_type),pointer :: cp
-   integer :: i, istat
+   integer :: i
 
    ! Setup initial soil and vegetation conditions
    vegn%age = 0.0 ! Set the tile age as zero.
@@ -2560,11 +2559,10 @@ subroutine initialize_vegn_tile(vegn)
    vegn%totN      = vegn%initialN0
 
    ! Make a copy of the initial cohorts
-   allocate(cc(1:vegn%n_cohorts), STAT = istat)
-   cc = vegn%cohorts(1:vegn%n_cohorts)
-   vegn%initialCC   => cc
+   if (allocated(vegn%initialCC)) deallocate(vegn%initialCC)
+   allocate(vegn%initialCC(1:vegn%n_cohorts))
+   vegn%initialCC   = vegn%cohorts(1:vegn%n_cohorts)
    vegn%n_initialCC = vegn%n_cohorts
-   cc => null()
 
 end subroutine initialize_vegn_tile
 
@@ -2572,16 +2570,13 @@ end subroutine initialize_vegn_tile
 !Weng, 12/20/2022, Reset to Initial Vegetation States
 subroutine reset_vegn_initial(vegn)
    implicit none
-   type(vegn_tile_type),intent(inout) :: vegn
+   type(vegn_tile_type), target,intent(inout) :: vegn
 
    !--------local vars -------
-   type(cohort_type),dimension(:), pointer :: cc1
    type(cohort_type), pointer :: cp
    integer :: i
 
-   ! Keep old cohorts
-   cc1 => vegn%cohorts
-   !Reset to initial plant cohorts
+   !Reset to initial plant cohorts (initialize_cohorts releases the old array)
    call initialize_cohorts(vegn)
    ! Relayering and summary
    call vegn_RelayerCohorts(vegn)
@@ -2593,18 +2588,14 @@ subroutine reset_vegn_initial(vegn)
    enddo
    MaxCohortID = cp%ccID
    !write(*,*)"Vegetaion resetted to initial conditions!"
-
-   ! Release old cohorts
-   deallocate(cc1)
 end subroutine reset_vegn_initial
 
 !================================================================
 subroutine initialize_cohorts(vegn)
    implicit none
-   type(vegn_tile_type),intent(inout) :: vegn
+   type(vegn_tile_type), target,intent(inout) :: vegn
 
    !--------local vars -------
-   type(cohort_type),dimension(:), pointer :: cc
    type(cohort_type),pointer :: cp
    real    :: BMwood
    integer :: i, istat
@@ -2614,10 +2605,9 @@ subroutine initialize_cohorts(vegn)
    write(*,*)'Initial Dens: ', init_cohort_Indiv(1:init_cohort_N)
 
    ! Initialize plant cohorts
-   allocate(cc(1:init_cohort_N), STAT = istat)
-   vegn%cohorts => cc
+   if (allocated(vegn%cohorts)) deallocate(vegn%cohorts)
+   allocate(vegn%cohorts(1:init_cohort_N), STAT = istat)
    vegn%n_cohorts = init_cohort_N
-   cc => null()
    do i=1,init_cohort_N
       cp => vegn%cohorts(i)
       cp%status  = LEAF_OFF ! ON=1, OFF=0 ! ON
@@ -2729,12 +2719,12 @@ subroutine vegn_RelayerCohorts (vegn)
   integer :: L ! layer index (top-down)
   integer :: N0,N1 ! initial and final number of cohorts
   real    :: frac ! fraction of the layer covered so far by the canopies
-  type(cohort_type), pointer :: cc(:),new(:)
+  type(cohort_type), allocatable :: cc(:), new(:)
   real    :: nindivs
 
   ! rank cohorts in descending order by height
   N0 = vegn%n_cohorts
-  cc => vegn%cohorts
+  call move_alloc(vegn%cohorts, cc) ! old array, released at the end
   call rank_descending(cc(1:N0)%height,idx)
 
   ! calculate max possible number of new cohorts : it is equal to the number of
@@ -2772,7 +2762,7 @@ subroutine vegn_RelayerCohorts (vegn)
   enddo
 
   ! replace the array of cohorts
-  vegn%cohorts => new
+  call move_alloc(new, vegn%cohorts)
   vegn%n_cohorts = i
 
   ! update layer fraction for each cohort
@@ -2780,10 +2770,7 @@ subroutine vegn_RelayerCohorts (vegn)
      vegn%cohorts(i)%layerfrac = vegn%cohorts(i)%nindivs * vegn%cohorts(i)%Acrown
   enddo
 
-  ! Release old cohort array
-  deallocate(cc)
-  cc  => null()
-  new => null()
+  ! The old cohort array (cc) is released automatically on return
 end subroutine vegn_RelayerCohorts
 
 !============================================================================
@@ -2838,7 +2825,7 @@ end subroutine vegn_Remove_empty_cc
 ! Weng, 01/22/2023
 subroutine Remove_old_grasses(vegn)
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   ! ---- local vars
   type(cohort_type), pointer :: cp
@@ -2876,20 +2863,19 @@ subroutine Cohort_reserve(vegn, n)
   integer,              intent(in)    :: n
 
   ! ---- local vars
-  type(cohort_type), pointer :: cc(:)
+  type(cohort_type), allocatable :: cc(:)
 
-  ! Nested IFs: size() must not be evaluated for a null pointer
-  if (associated(vegn%cohorts)) then
+  ! Nested IFs: size() must not be evaluated for an unallocated array
+  if (allocated(vegn%cohorts)) then
     if (size(vegn%cohorts) >= n) return
   endif
 
   ! Set up a new cohort array
   allocate(cc(n))
-  if (associated(vegn%cohorts)) then
+  if (allocated(vegn%cohorts)) then
     cc(1:vegn%n_cohorts) = vegn%cohorts(1:vegn%n_cohorts)
-    deallocate(vegn%cohorts)
   endif
-  vegn%cohorts => cc
+  call move_alloc(cc, vegn%cohorts) ! frees the old array
 end subroutine Cohort_reserve
 
 !----------------------------------------------------------------------------
@@ -2921,7 +2907,7 @@ end subroutine Cohort_compact
 ! the grass reset of vegn_phenology
 subroutine reset_old_grasses(vegn)
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   ! ---- local vars
   logical :: DoReset(vegn%n_cohorts)
@@ -2954,7 +2940,7 @@ end subroutine reset_old_grasses
 ! Used by vegn_phenology and reset_old_grasses
 subroutine reset_grass_cohorts(vegn, DoReset)
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
   logical,              intent(in)    :: DoReset(vegn%n_cohorts)
 
   ! ---- local vars
@@ -3226,7 +3212,7 @@ subroutine vegn_reprod_samesized(vegn)
   ! This subroutine only generates the exact same individuals as parents
   ! Annual time step. (02/21/2024)
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   !-----local--------
   type(cohort_type), pointer :: cc ! parent and child cohort pointers
@@ -3271,7 +3257,7 @@ end subroutine vegn_reprod_samesized
 subroutine vegn_Wood_turnover(vegn)
   ! Mortality for the single cohort test, 02/21/2024
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   !-------local var----------
   type(cohort_type), pointer :: cc    ! current cohort
@@ -3355,7 +3341,7 @@ subroutine vegn_selfthinning(vegn)
   ! Selfthinning removes the individuals that cannot be hold.
   ! Daily time step. 02/21/2024
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   !-----local--------
   type(cohort_type), pointer :: cc ! parent and child cohort pointers
@@ -3390,7 +3376,7 @@ end subroutine vegn_selfthinning
 ! 10/17/2018, Weng
 subroutine vegn_species_recovery (vegn)
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   ! ---- local vars
   type(cohort_type), pointer :: cc ! parent and child cohort pointers
@@ -3545,7 +3531,7 @@ end subroutine vegn_annualLAImax_update
 !Weng, 06-13-2021, Crown gap with biodiversity
 subroutine vegn_gap_fraction_update(vegn)
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   !----- local var --------------
   type(cohort_type),pointer :: cc
@@ -3579,7 +3565,7 @@ end subroutine vegn_gap_fraction_update
 subroutine Plant_water_dynamics_equi(vegn) ! forcing,
   !type(climate_data_type),intent(in):: forcing
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   !----- local var --------------
   type(cohort_type),pointer :: cc
@@ -3665,7 +3651,7 @@ subroutine plant_water_dynamics_Xiangtao(vegn)
   !@sum leaf and stem water potential and fluxes
   !@+   Weng, 03/25/2022
   implicit none
-  type(vegn_tile_type), intent(inout) :: vegn
+  type(vegn_tile_type), target, intent(inout) :: vegn
 
   !------local var -----------
   type(cohort_type),pointer :: cc
