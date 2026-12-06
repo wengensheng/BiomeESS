@@ -189,3 +189,10 @@ for iB in "${!Grid2[@]}"; do
 done
 
 echo "All blocks submitted (MAXJOBS=${MAXJOBS})."
+
+# all blocks, with PID, CPU, memory, elapsed time
+ps -eo pid,etime,pcpu,pmem,comm,args | grep -E ' b[0-9]+_[0-9]+' | grep -v grep
+
+# count of running blocks
+pgrep -fc '^b[0-9]+_[0-9]+'
+
