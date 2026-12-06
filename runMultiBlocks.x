@@ -49,11 +49,27 @@ echo "Test ID: " $TestID
 echo "Para file: " $fp1
 
 # ----------------- Setup output directory path ------------
-HOMEDIR="/media/eweng/HD2/weng/GlobalBiomeETests/$runTag"
-ResultsDIR=$HOMEDIR"/Run_"$runTag
+HOMEDIR="/media/eweng/HD2/weng/GlobalBiomeETests/"$runTag
+RunDIR=$HOMEDIR"/Run_"$runTag
 RestartDIR=$HOMEDIR"/Restart_"$runTag
+ResultsDIR=$RunDIR"/Simulations"
 
-# Check if the directory exists. If not, create it.
+# Check if the $RunDIR exists. If not, create it.
+if [ ! -d "$RunDIR" ]; then
+    echo "Directory $RunDIR does not exist. Creating it now..."
+    mkdir -p "$RunDIR"
+    if [ $? -eq 0 ]; then
+        echo "Directory $RunDIR created successfully."
+    else
+        echo "Failed to create directory $RunDIR."
+        exit 1 # Exit with an error code if creation fails
+    fi
+else
+    echo "Directory $RunDIR already exists."
+fi
+
+
+# Check if the $ResultsDIR exists. If not, create it.
 if [ ! -d "$ResultsDIR" ]; then
     echo "Directory $ResultsDIR does not exist. Creating it now..."
     mkdir -p "$ResultsDIR"
@@ -68,7 +84,7 @@ else
 fi
 
 
-# Check if the directory exists. If not, create it.
+# Check if the $RestartDIR exists. If not, create it.
 if [ ! -d "$RestartDIR" ]; then
     echo "Directory $RestartDIR does not exist. Creating it now..."
     mkdir -p "$RestartDIR"
@@ -132,7 +148,7 @@ pids=()
 for iB in "${!Grid2[@]}"; do
   runID='Block'$iB
   nmlID='Block'${Grid2[$iB]}
-  fp2=$ResultsDIR'/parameters_'$nmlID'.nml'
+  fp2=$RunDIR'/parameters_'$nmlID'.nml'
 
   echo "Block ${Grid1[$iB]}-${Grid2[$iB]}"
 
@@ -156,7 +172,7 @@ for iB in "${!Grid2[@]}"; do
     PROCNAME="b${iB}_${Grid1[$iB]}"   # keep under 15 chars
     echo $PROCNAME
     nohup bash -c "exec -a '${PROCNAME}' ./ess_global '${fp2}'" \
-      > "${ResultsDIR}/${runTag}_${runID}.out" 2>&1 &
+      > "${RunDIR}/${runTag}_${runID}.out" 2>&1 &
     pids+=($!)
     echo "Launched PID $! for block $iB"
 
