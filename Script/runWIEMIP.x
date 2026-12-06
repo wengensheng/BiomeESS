@@ -1,4 +1,11 @@
 #!/bin/bash
+# Run from the project root, whether this script sits there or in ./Script/
+SCRIPTDIR="$(dirname "$(readlink -f "$0")")"
+case "$SCRIPTDIR" in
+  */Script) ROOTDIR="$SCRIPTDIR/.." ;;
+  *)        ROOTDIR="$SCRIPTDIR" ;;
+esac
+cd "$ROOTDIR" || exit 1
 # -----------------------------------------------------------------------------
 # --------- Compile the model --------------------
 FSRCS="src/datatypes.F90 \
@@ -75,7 +82,7 @@ echo "Grid2: ${Grid2[@]}"
 
 # -----------------------------------------------------------------------------
 # ----------- Generate runscript and parameter files for each block ----
-fr1='./BiomeEBlockRun.x'
+fr1="$SCRIPTDIR/BiomeEBlockRun.x" # template run script, next to this script
 fp1='./para_files/parameters_WIEMIP.nml'
 echo "Runscript: " $fr1
 echo "nml file: " $fp1

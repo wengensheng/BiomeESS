@@ -105,12 +105,12 @@ def read_yearly_csv(fname_gz, ncols):
 #%% --------------------- Check the files ---------------------
 # 'eCO2' # 'N2g1123' #  'N3g1121' # 'N3gLowNfx' # 'N3gTr10' # 'Ndps3g'
 # 'N4g1128' #  'Warming2C' # '0.5LonLat_N2g1125'
-expID = 'DBEN_EQ1901' # 'N2gCO2_2025' # 'N2gCO21901' # 'N2gLowNout' 
+expID = 'DryLand_EQ1901' # 'DBEN_EQ1901' #  'N2gCO2_2025' # 'N2gCO21901' # 'N2gLowNout' 
 # 'BaseN2gThnG' # 'N3gWmu0Low' # 'TmIgnN3g' # 'MI0Fr2N3g' 
 #Resolution = 1 #Grids selected
 # /media/eweng/HD2/weng/GlobalESSPFTs/Simulations/N2gCO21901/Run_N2gCO21901
-#path0 = '/media/eweng/HD2/weng/GlobalESSPFTs/Simulations/GlobalRun_'+expID+'/'
-path0 = '/media/eweng/HD2/weng/GlobalESSPFTs/Simulations/' + expID + '/Run_' + expID+ '/'
+#path0 = '/media/eweng/HD2/weng/GlobalESSPFTs/Simulations/' + expID + '/Run_' + expID+ '/'
+path0 = '/media/eweng/HD2/weng/GlobalBiomeETests/'        + expID + '/Run_' + expID+ '/'
 fpath = path0 +'Yearly/'
 fpout = path0 +''
 
@@ -203,6 +203,7 @@ plt.imshow(np.flipud(SimuCoverage),interpolation='none') #,extent=[4,40,0.14,0.0
 plt.ylabel('Latitude', fontdict=font)
 plt.xlabel('Longitude', fontdict=font)
 
+#sys.exit()
 
 #%% --------------------- Read in ecosystem files ---------------------
 # Opent output files

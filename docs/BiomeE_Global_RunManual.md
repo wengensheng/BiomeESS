@@ -33,9 +33,10 @@ BiomeE-Global/
 │   └── parameters_WIEMIP.nml          # WIEMIP land-use/climate scenario
 ├── input/                  # Forcing data (single-site CSV/TSV)
 ├── output/                 # Default output directory
-├── runBiomeE.x             # Compile-and-run script: single site
-├── GlobalDataRun.x         # Compile-and-run script: generate interpolated forcing CSVs
-├── runMultiBlocks.x        # Compile-and-run script: global/regional
+├── Script/                 # Compile-and-run scripts (*.x); each cd's to the project root itself
+│   ├── runBiomeE.x         # Single site
+│   ├── GlobalDataRun.x     # Generate interpolated forcing CSVs
+│   └── runMultiBlocks.x    # Global/regional
 └── RunBiomeE.sh            # Modular helper build script
 ```
 
@@ -79,8 +80,8 @@ Compiles the model **without** `-DGlobalRun`, links **no** NetCDF libraries, the
 ### 4.2 Quick start
 
 ```bash
-# Edit the paths at the top of the script if needed, then:
-sh runBiomeE.x
+# Edit the paths at the top of the script if needed, then (from any directory):
+./Script/runBiomeE.x
 ```
 
 The script compiles to an executable named `ess` (or similar) and immediately runs it.
@@ -184,8 +185,8 @@ Step 2: runMultiBlocks.x  (compiled with -DUse_GridCellData)
 ### 5.2 Quick start
 
 ```bash
-# Edit the paths inside the script, then:
-sh GlobalDataRun.x
+# Edit the paths inside the script, then (from any directory):
+./Script/GlobalDataRun.x
 ```
 
 The script:
@@ -199,7 +200,7 @@ The script:
 
 ### 5.3 Key variables to edit before running
 
-Open `GlobalDataRun.x` and adjust:
+Open `Script/GlobalDataRun.x` and adjust:
 
 | Variable | Default | Description |
 |---|---|---|
@@ -283,7 +284,7 @@ here, then compile and run `runMultiBlocks.x` with `-DUse_GridCellData` enabled.
 ### 6.3 Quick start
 
 ```bash
-sh runMultiBlocks.x
+./Script/runMultiBlocks.x   # run from any directory; the script cd's to the project root
 ```
 
 Edit the variables near the top of the script before running:

@@ -1,0 +1,269 @@
+! Model tests notes:
+! Updated 11/06/2025: PFT parameters and N loss parameters, tropicl critical temperature
+! Updated 11/09/2025:
+! The previous parameters (11/06) generate high coverage of N fixers in boreal regions
+! So, reduced LNbase of Nfx, increased LNbase of cold-deciduous to 1.5 and TmE to 1.0
+! decreased phiRL of Nfx from 1.5 to 1.2
+
+! Updated 11/10/2025:
+! DeS is too high, reduce its LNbase. Tropical deciduous takes tropical evergreen in Amazon, increased N leaching
+
+! Updated 11/12/2025: (LowMI0DeS)
+! DeS is still high: try increase wood density and lower MI for initial DeS initial setting
+! Tropical deciduous occurred in high precipitation regions in Amazon (though the area is greatly reduced)
+! Updated parameters LMA, LNbase, wood density, mortality
+! For Nfx, LAImax is set as 3.0
+! Changed C0_Nfix to 15.0
+! MI0DeSB, FSBM0 are changed to reduce DeS and expand grass distribution
+! K_DeNitr is increased to 1.0 for expanding TrE. (But may reduce TmD)
+
+! Updated 11/13/2025
+! Problems in version 11/12/2025:
+! China's subtropical region is occupied by cold-deciduous (high LMA of TmE reduced net carbon gain)
+! Tropicl drought-deciduous is low
+! N fixing plants are high in tropical regions
+! Parameter changes: Nfx: LNbase 1.5 --> 1.0; C0_Nfix 15 --> 12; mu0_topL 0.06 --> 0.05
+! C3 LNbase 1.2 -->1.0; C3 and C4 LAImax 2.5, LMA 0.03
+
+! Update 11/14/2025
+! Problem of 1113 run: N fixer is too high in tropical regions
+! Parameter tuning:
+! Nfx: LNbase 1.0 --> 0.8; phiRL 1.2 --> 1.5; C0_Nfix 12 --> 15; mu0_topL 0.05 --> 0.06
+! TrD: betaOFF 0.4 --> 0.3; betaON 0.7 -->0.5
+
+! Update 11/15/2025
+! Problem of 1114 run: N fixer is still high; TrD takes the heart region of Amazon
+! TrE LMA 0.06 --> 0.05; Nfx mu0_topL 0.06 --> 0.08
+! TrD: betaOFF 0.3 --> 0.4; betaON 0.5-->0.6
+
+! Update 11/16/2025
+! Not ideal in Amazon. I will stop here.
+! N_input 2 g/m2
+
+! Update 11/17/2025
+! Reduced grass mortality at fire mu0_FireG 0.20 --> 0.05
+! Reduced grass's betaOn and betaOFF, 0.2, 0.3
+! Reduced Nfx's mortality rate mu0_topL 0.08 --> 0.05, LNbase 0.8 --> 0.9
+
+! Update 11/18/2025:
+! Probelm of 1117 run: N fixer is too high in Amazaon
+! Nfx parameter tuning:
+! LNbase 0.9 --> 0.6; romort_c 0.05-->0.06; Tc0_OFF 12 --> 15; Tc0_ON 8 --> 10
+! Des LNbase 0.8 --> 1.0 (try to increase shrub coverage in dry regions)
+! Simulatin results show this is a good one. Use this set of parameters as default (N2g1118).
+
+! Update 11/19/2025
+! N2g1118 is good. Try to improve Nfx and deciduous species
+! LNbase: TrE 1.0 --> 0.9; Nfx 0.6 --> 0.9; DeS 0.8 --> 1.0
+! alphaCA: Des 180 (incease crown area at given D)
+! D0mu: Nfx 0.8 --> 0.5 (Increase the mortality of big trees)
+! DeS IgniteP  .02 --> .05
+
+! Update 11/20/2025
+! N_input 2 --> 3 g/yr
+! Nfx: r0mu_c 0.06 --> 0.05; C0_Nfix 15 --> 12
+
+! Update 11/21/2025
+! N_input 2 g/yr
+! MI0Fire: 0.33 --> 0.25
+! Nfx: mu0_topL 0.05--> 0.06; phiRL 1.5 --> 1.8; D0mu 0.5 --> 0.4
+! Des: mu0_topL 0.02 --> 0.01; D0mu 0.8 --> 0.25
+
+! Update 11/23/2025
+! N_input 2 g/yr
+! MI0Fire 0.25 --> 0.33
+! FSBM0 0.08 --> 0.06
+! C3 gdd_par2 600 --> 300
+
+! Update 11/25/2025 (Base run: 0.5x0.5, daily output ON)
+! Parametrs are the same as those in 11/23
+! StepLatLon = 1 and daily output turned on
+
+! Update 11/28/2025
+! Parametrs are the same as those in 11/25
+! StepLatLon = 1 -->2 and daily output turned OFF
+! CO2_c       = 370.0, ! ppm, The year of 2000
+! N_input 2 --> 4 g/m2/yr
+
+! Update 11/28/2025 (2)
+! Parametrs are the same as those in 11/25
+! StepLatLon = 1 -->2 and daily output turned OFF
+! CO2_c      = 370.0 --> 570.0, ! ppm, The year of 2000
+! N_input 4 --> 2 g/m2/yr
+
+! Update 11/30/2025
+! Added Sc_dT = 2.0: for temperature changes
+! CO2_c 570.0 --> 370.0
+
+! Update 12/01/2025
+! Added Sc_dT 0.0: for temperature changes
+! CO2_c 370.0
+! model_run_years: 890 --> 1590
+
+! Update 12/03/2025
+! A new base run:
+! Added grass_thinning to keep grass CA < 1.25
+! 0.5x0.5, N_input = 2g/m2/yr
+
+! Update 12/06/2025
+! Test Env. fire risk
+! MI0Fire: 0.33 --> 0.20
+! N_input: 2.0 --> 3.0 gN /m2/yr
+
+
+! Update 12/07/2025
+! Test Env. fire risk
+! MI0Fire: 0.20 --> 0.25
+! N_input: 3.0 gN /m2/yr
+! IgniteP: TmD 0.02 --> 0.01; TmE 0.03 --> 0.03
+
+! Update 12/08/2025
+! Increase drought mortality sensitivity by decreasing W_mu0
+! TrE, TrD, TmE, TmD: W_mu0: 0.65, 0.85x3 --> 0.50,   0.75,   0.75,   0.75
+! DeS IgniteP 0.05 --> 0.10; rho_wood 450 --> 500
+
+! Update 04/23/2025
+! Test the model to see how the changes made recently affect global ESS PFT run
+! K_DeNitr: 1.0 -> 0.5
+! etaN       0.02 -> 0.01, ! Nitrogen loss rate with runoff (mm/step)
+! diff_S0    0.1 -> 0.16,
+! N_input 3 -> 2
+! model_run_years 890 ->  1790
+
+
+&soil_data_nml
+soiltype = 3,
+thksl    = 0.05, 0.25, 0.5, 1.0, 1.2,  ! m, soil layer thickness
+!GMD      = 0.7, 0.4, 0.3, 0.1, 0.1, 0.07, 0.007,
+!chb      = 2.2, 2.64, 3.31, 4.38, 5.12, 6.58, 14.95,
+!psi_sat_ref = -600., -790., -910., -1580., -1680., -1880., -5980., ! Pa
+!k_sat_ref   = 130.8, 75.1,  53.2,  12.1,   11.1,   12.7,   1.69,   ! mol/(s MPa m)
+!vwc_sat     = 0.380, 0.445, 0.448, 0.412,  0.414,  0.446,  0.424, ! vol/vol
+/
+
+&vegn_parameters_nml
+K0SOM      = 0.5, 0.20, 2.0, 0.8, 0.1,   ! turnover rates of SOM pools
+CUEmax0    = 0.1,  ! Microbial max CUE
+K_DeNitr   = 0.5,  ! 1.2 ! 2.4 ! rate of a year, 2.5
+rho_SON    = 0.0,  ! organic nitrogen release rate
+etaN       = 0.01, ! Nitrogen loss rate with runoff (mm/step)
+f_M2SOM    = 0.8,  ! fraction of microbes to litter
+diff_S0    = 0.16, ! critical difference for merging of two cohorts
+c_LLS      = 28.5714, ! yr/(kg C m-2), 1/LMAs, ! leafLS = c_LLS * LMA, when LMAs = 0.035., leafLS = 1.0
+MI0Fire    = 0.25, ! 0.20, ! 0.33, ! 0.5, ! 0.3, ! when P/ET = MI0Fire, Frisk = 0.5; High for high fire probability at given P
+MaxGrassCA = 1.05,   ! Maximum grass crown area
+FSBM0      = 0.10,   ! 0.15, ! 0.2, ! 0.4, kgC m-2, for grass fire severity
+f_cover    = 0.8,    ! Fraction of grass coverage at resetting grass individuals
+m_rhizome  = 3.0,    ! Double rhizome NSC for grass seedlings
+r_BK0      = 120.0,  ! 150.0, Woody plant's resistence to fire at given bark thickness (0, infinite), more close to zero more sensitive
+EnvF0      = 0.25,   ! Climate fire risk per year, when Do_FixedFrisk == .True.
+
+! Set PFT 6 (Nfx)  back to evergreen (LMA=0.12), LNbase 0.8E-3, Weng, 11-06-2025
+! species   0:C4G,  1:C3G,  2:TrE,  3:TrD,  4:TmE,  5:TmD,  6:Nfx,  7:DeS
+pt        = 1,      0,      0,      0,      0,      0,      0,      0,      ! 0 for C3, 1 for C4
+phenotype = 0,      0,      1,      0,      1,      0,      0,      0,      ! 0: Deciduous, 1: evergreen
+lifeform  = 0,      0,      1,      1,      1,      1,      1,      1,      ! life form of PFTs: 0 for grasses, 1 for trees
+s0_plant  = 0.005,  0.005,  0.02,   0.02,   0.02,   0.02,   0.02,   0.01,   ! kgC, initial seedling size
+LAImax    = 2.5,    2.5,    4.5,    4.5,    3.5,    3.5,    3.0,    2.0,    ! maximum LAI for a tree
+LMA       = 0.025,  0.02,   0.05,   0.025,  0.14,   0.02,   0.02,   0.03,   ! leaf mass per unit area, kg C/m2
+LNbase    = 1.0E-3, 1.0E-3, 0.9E-3, 1.2E-3, 0.9E-3, 1.2E-3, 0.9E-3, 1.0E-3, ! functional nitrogen per unit leaf area, kg N/m2, 1.1E-3 for Acer, 1.5E-3 for Populus
+alphaHT   = 30.,    30.,    36.,    36.,    36.,    36.,    36.,    18.,    ! Height parameter
+alphaCA   = 120.,   120.,   150.,   150.,   150.,   150.,   150.,   180.,   ! Crown area
+phiRL     = 3.0,    3.0,    1.5,    1.5,    1.2,    1.2,    1.8,    1.5,    ! ratio of fine root area to leaf area
+tauNSC    = 2.0,    2.0,    1.5,    1.5,    1.5,    1.5,    1.5,    2.0,    ! NSC residence time,years
+fNCmax    = 2.0,    2.0,    3.0,    3.0,    3.0,    3.0,    3.0,    3.0,    ! multiplier for NSC and NSN
+m_cond    = 7.0,    9.0,    9.0,    9.0,    9.0,    9.0,    9.0,    9.0,    ! 7.0 !
+rho_wood  = 90.,    90.,    320.,   320.,   330.,   350.,   280.,   500.,   ! kgC m-3
+mu0_topL  = .02,    .02,    .025,   .025,   .02,    .015,   .06,    .01,    ! 0.01 ! yearly ! 0.012 for Acer, 0.0274 for Populus
+D0mu      = 0.0,    0.0,    0.8,    0.8,    1.2,    1.2,    0.4,    0.25,   ! m, Mortality curve parameter
+A_sd      = 0.0,    0.0,    8.0,    8.0,    8.0,    8.0,    8.0,    2.0,    ! Max multiplier for seedling mortality
+B_sd      = -60.,   -60.,   -25.,   -25.,   -25.,   -25.,   -25.,   -40.,   ! Mortality sensitivity for seedlings
+A_DBH     = 4.0,    4.0,    4.0,    4.0,    4.0,    4.0,    4.0,    4.0,    ! Max multiplier for DBH-based mortality
+B_DBH     = 8.0,    8.0,    8.0,    8.0,    8.0,    8.0,    8.0,    8.0,    ! Size-based Mortality sensitivity, 1/m
+W_mu0     = 2.5,    2.5,    0.50,   0.75,   0.75,   0.75,   0.75,   1.5,    ! Jeremy's half-mortality transp deficit, high:0.5, low: 0.75, No effects: 2.5
+IgniteP   = 1.0,    1.0,    .01,    .02,    .03,    .01,    .02,    .16,    ! Intrinsic flammability
+mu0fire   = .99,    .99,    .99,    .99,    .99,    .99,    .99,    .99,    ! Fire mortality (was mu0_FireG=0.05 for grasses; trees used old mu0_FireW default 0.99)
+gamma_SW  = .02,    .02,    .02,    .02,    .02,    .02,    .02,    .02,    ! Wood Acambium respiration rate (kgC/m2/yr)
+Tc0_OFF   = 12.,    8.,     15.,    15.,    -50.,   12.,    15.0,   12.,    ! 283.16 ! OFF ! C for convenience
+Tc0_ON    = 10.,    5.,     10.,    10.,    -50.,   8.,     10.,     8.,    ! 280.16 ! ON  ! C for convenience
+betaON    = 0.3,    0.3,    0.0,    0.6,    0.0,    0.3,    0.6,    0.2,    ! Critical soil moisture for phenology ON
+betaOFF   = 0.2,    0.2,    0.0,    0.4,    0.0,    0.2,    0.4,    0.1,    ! Critical soil moisture for phenology OFF
+gdd_par1  = 50.,    20.,    0.0,    0.0,    0.0,    50.,    50.,    50.,    ! 50.d0   ! These three parameters are used to calculate gdd_crit
+gdd_par2  = 800.,   300.,   0.0,    600.,   0.0,    600.,   600.,   600.,   ! 650.d0  !800.d0  ! 638.d0
+gdd_par3  = -0.02,  -0.02,  -0.02,  -0.02,  -0.02,  -0.02,  -0.02,  -0.02,  ! -0.01d0
+R0_Nfix   = 0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.03,   0.0    ! Nitrogen fixation rate, 0.03 kgN kgRootC-1 yr-1; Cost: 12gC/gN
+/
+
+&global_setting_nml
+! For netCDF files
+ncfilepath   = '/media/eweng/HD2/weng/Data/TrendyForcingUnzipped/',
+ncversion    = 'crujra.v4.10.5d.',
+veg_path     = '/media/eweng/HD2/weng/Data/Vegetation/',
+veg_file     = 'pft2011_0.5x0.5.nc', ! Vegetation coverage
+WriteForcing = .False., ! .True., ! Write interpolated grid forcing data
+WriteCell6H  = .False.,
+
+! For the interpolated grid data files
+fpath_1H     = '/media/eweng/HD2/weng/Data/GridClimate1H-30yrs/',
+fpath_6H     = '/media/eweng/HD2/weng/Data/GridClimate6H/',
+GridListFile = 'GlobalVegGridList.csv',
+
+! Total vegetated grids are 56395 when Lat 61~320 and Lon 1~720
+LowerLon = 1,   !  160: Kansas; 120: Nevada; Grid No. through longitude (-179.75 ~ 179.75)
+UpperLon = 720, !  209,
+LowerLat = 61,  ! 247, ! 252: Tennessee, Las Vegas. Grid No. through latitude (-89.75 ~ 89.75)
+UpperLat = 320, ! 247,252
+yr_start = 1901, ! 2010, ! Data start year of netCDF files
+yr_end   = 2025, ! 1920, ! 2011, ! Data end year
+grid_No1 = StartGrid, ! 1,
+grid_No2 = EndGrid,   ! 56395, ! Maximum grids in the vegetated land
+StepLatLon = ResGrid
+/
+
+&initial_state_nml
+!! PFTs: 0: C4G, 1: C3G, 2: TrE, 3: TrD, 4: TmE, 5: TmD
+! Must be commented out if 'DO_Climate_VEG' is defined in the runscript
+! init_cohort_N   = 2, ! total 5
+! init_cohort_sps = 4,  5,  6,  1
+
+! Soil initial values
+init_fast_SOC    = 0.5,    ! .1 ! 0.8  ! kg C m-2  ! C/N = 15
+init_slow_SOC    = 12.,    ! .1 ! 40.0 ! kg C m-2  ! C/N = 40
+init_mineralN    = 5.0E-3, ! 402.5E-3, ! kg N m-2
+N_input          = 2.0E-3, ! 2.0E-3, ! 2.4E-3, ! 0.8E-3, ! 1.2E-3 ! kg N m-2 yr-1, N deposit: 0.8 g N m-2 yr-1
+
+! Climate-vegetation distribution (Vegn_PFTs_from_Climate)
+MI0DeSB = 0.20,   ! Prcp/PET, Desert shrub vs trees
+MI0C3C4 = 0.50,   ! Critical moisture for C3 vs. C4 grasses
+TcrTREE = 10.0,   ! degree C, Tropical trees vs Temperate/boreal trees
+TcrC3C4 = 0.0,    ! degree C, C4 vs C3 grasses
+
+! Model run
+input_path  = './input/',   ! For site run forcing data only
+output_path = 'DirResults/', ! './output/',
+runID       = 'DBEN_', ! Output file name
+climfile    = 'ORNL_forcing.txt', ! 'BCI_forcing.csv' !
+Sc_prcp     = 1.0, ! 0.5 ! 0.25, ! 1/4 rainfall
+Sc_dT       = 0.0, ! degree C
+CO2_c       = 370.0, ! 570.0, ! ppm, The year of 2000
+model_run_years = 125, ! 900, ! 1190, !  1790,   ! 890, 
+! --- For HistCO2
+CO2_yr0  = 1901,   ! CO2 history start year, Minimum 1700
+CO2_yr1  = 2025,   ! 1901,   ! CO2 history end year, Maximum 2025
+post_yrs = 0,    ! Model run after CO2 end year
+CO2_mp   = 1.0,    ! CO2 increase rate multiplier
+CO2Tag   = 'aCO2', ! Use CO2_Future
+! Checkpoint/restart
+do_restart_write = .False., ! .True.,  ! Set to .True. to save state at end of run
+do_restart_read  = .True.,  ! .False., ! Set to .True. to resume from a previous run
+! ! 'DirRestart/BiomeE_restart.bin',
+restart_file  = 'BiomeE_restart.bin',
+restart_rpath = '/media/eweng/HD2/weng/GlobalESSPFTs/Simulations/DBEN_EQ1901/Restart_DBEN_EQ1901/',
+restart_wpath = 'DirRestart/',
+
+outputhourly    = .False., ! .True.
+outputdaily     = .False., ! .True.,  !
+do_closedN_run  = .False., ! .True.  !
+do_fire         = .True.,  ! .False. !
+do_RecoverSP    = .True.   ! .False. !
+/

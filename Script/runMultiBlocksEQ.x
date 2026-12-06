@@ -1,4 +1,11 @@
 #!/bin/bash
+# Run from the project root, whether this script sits there or in ./Script/
+SCRIPTDIR="$(dirname "$(readlink -f "$0")")"
+case "$SCRIPTDIR" in
+  */Script) ROOTDIR="$SCRIPTDIR/.." ;;
+  *)        ROOTDIR="$SCRIPTDIR" ;;
+esac
+cd "$ROOTDIR" || exit 1
 set -euo pipefail
 # -----------------------------------------------------------------------------
 # --------- Compile the model --------------------
@@ -40,7 +47,7 @@ fi
 rm -f *.mod
 
 # ----------------- Test settings ---------------------------
-TestID='DryLand'
+TestID='HighFire'
 runTag=$TestID'_EQ1901' #'N2gCO2_2025' #'N3gWmu0Low' #'BaseN2gThnG' #'GrassThn'
 fp1='./para_files/parameters_GlobalBlockEQ.nml'
 GridRS='1' # Grid resolution, 1 for grid by grid (1x1), 2 for skipping one for each lon and lat (2x2)
@@ -52,7 +59,7 @@ echo "Para file: " $fp1
 HOMEDIR="/media/eweng/HD2/weng/GlobalBiomeETests/"$runTag
 RunDIR=$HOMEDIR"/Run_"$runTag
 RestartDIR=$HOMEDIR"/Restart_"$runTag
-ResultsDIR=$RunDIR"/Simulations"
+ResultsDIR=$HOMEDIR"/Run_"$runTag"/Yearly"
 
 # Check if the $RunDIR exists. If not, create it.
 if [ ! -d "$RunDIR" ]; then
@@ -110,7 +117,7 @@ fi
 START_VAL=1
 #MAXGRID=56395
 MAXGRID=57134
-MAXJOBS=24       # 25 number of blocks AND max concurrent jobs (here they match)
+MAXJOBS=12       # number of blocks AND max concurrent jobs (here they match)
 
 # --- derived settings ---
 N=$(( MAXGRID - START_VAL + 1 ))
