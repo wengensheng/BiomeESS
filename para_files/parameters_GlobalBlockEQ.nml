@@ -257,7 +257,6 @@ do_restart_write = .True.,  ! .False., ! Set to .True. to save state at end of r
 do_restart_read  = .False., ! .True.,  ! Set to .True. to resume from a previous run
 ! ! 'DirRestart/BiomeE_restart.bin',
 restart_file  = 'BiomeE_restart.bin',
-!restart_rpath = '/media/eweng/HD2/weng/GlobalESSPFTs/Simulations/DBEN_EQ1901/',
 restart_rpath = 'DirRestart/',
 restart_wpath = 'DirRestart/',
 

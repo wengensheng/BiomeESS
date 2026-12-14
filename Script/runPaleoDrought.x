@@ -10,6 +10,7 @@ set -euo pipefail
 
 FSRCS="src/datatypes.F90 \
        src/model_utils.F90 \
+       src/restart_mod.F90 \
        src/io_mod.F90 \
        src/soil.F90 \
        src/vegetation.F90 \
@@ -27,15 +28,16 @@ EXE="$(readlink -f ./BiomeE)"   # absolute path to executable
 Sites=("SJC" "RMA" "DCK")
 PFT_list=("4, 1" "7, 0" "0, 1")
 
-Run_years='2699'
+RunID='DryLand0'
+Run_years='2700'
 fp_template='./para_files/parameters_DroughtPaleo.nml'
-BaseDir='/media/eweng/HD2/weng/PaleoTests'
+BaseDir='/media/eweng/HD2/weng/PaleoTests/'$RunID
 
 # -----------------------------
 # User-controlled draw range
 # -----------------------------
 DRAW_FIRST=1
-DRAW_LAST=200
+DRAW_LAST=400
 
 # -----------------------------
 # Batch / concurrency settings

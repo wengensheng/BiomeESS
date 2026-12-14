@@ -97,6 +97,7 @@ module datatypes
                         LU_NTRL    = 3, & ! natural vegetation
                         LU_SCND    = 4    ! secondary vegetation
   integer, parameter :: CO2Yrs     = 326  ! 326 = the years from 1700 to 2025
+  integer, parameter :: CO2YrEnd   = 1699 + CO2Yrs
   real,    parameter :: CO2_Hist(CO2Yrs) = & ! CO2 concentration 1700~2025, ppm
   ! 1,     2,     3,     4,     5,     6,     7,     8,     9,     10
   (/276.59,276.62,276.65,276.67,276.70,276.72,276.75,276.78,276.80,276.83,  &
@@ -1123,9 +1124,11 @@ module datatypes
   real     :: dCO2    = 200.0 ! difference between eCO2 and aCO2
   real     :: CO2_mp  = 1.0  ! CO2 increase rate multiplier (1=historical, 2=double, 3=triple)
   ! Historical CO2 years
-  integer  :: CO2_yr0  = 1850 ! CO2 history start year, Minimum 1700
-  integer  :: CO2_yr1  = 2024 ! CO2 history end year, 1997
-  integer  :: post_yrs = 0    ! Model run years after CO2_yr1 or model_run_years
+  integer  :: CO2_yr0  = 1901 ! CO2 history start year, Minimum 1700
+  integer  :: CO2_yr1  = 2025 ! CO2 history end year
+  integer  :: spin_yrs = 500  ! 4 cycles of CO2_yr0 ~ CO2yr1
+  integer  :: hist_yrs = 0    ! = CO2_yr1 - CO2_yr0 + 1
+  integer  :: post_yrs = 0    ! Model run years after spin_yrs + hist_yrs
 
   !-------------Plant and soil parameter types -----------------------
   type(spec_data_type), save :: spdata(0:MSPECIES)         ! PFT-specific parameters
@@ -1148,9 +1151,10 @@ module datatypes
   ! Climate envelopes for initializing PFTs
   MI0DeSB, MI0C3C4, TcrTREE, TcrC3C4,                          &
   ! Model run controls
-  input_path, output_path, climfile, outputhourly, outputdaily,&
-  runID,model_run_years,post_yrs,output_days,Sc_prcp,Sc_dT,    &
-  CO2Tag, fixedCO2, CO2_c, dCO2, CO2_mp, CO2_yr0, CO2_yr1,     &
+  runID, input_path, output_path, climfile, outputhourly,      &
+  outputdaily, output_days,                                    &
+  model_run_years, spin_yrs, post_yrs, CO2_yr0, CO2_yr1,       &
+  Sc_prcp, Sc_dT, CO2Tag, fixedCO2, CO2_c, dCO2, CO2_mp,       &
   ! Checkpoint / restart
   do_restart_write, do_restart_read, restart_file,             &
   restart_rpath, restart_wpath,                                &

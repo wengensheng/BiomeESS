@@ -79,8 +79,15 @@ module BiomeE_mod
     type(vegn_tile_type), pointer :: pveg => NULL()
     integer :: i, n_cycles
 
+#ifdef HistCO2
+    hist_yrs = Max(CO2_yr1 - CO2_yr0, 0) + 1 ! inclusive of both end years
+    n_cycles = ceiling(real(spin_yrs)/real(data_yrs))
+    spin_yrs = n_cycles * data_yrs
+    model_run_years = max(spin_yrs + hist_yrs + post_yrs, model_run_years)
+#endif
+
     ! Setup total days of model run (forcing data have been read in)
-    n_cycles = ceiling(real(model_run_years+post_yrs)/real(data_yrs))
+    n_cycles = ceiling(real(model_run_years)/real(data_yrs))
     totdays  = n_cycles * data_days
     totyears = n_cycles * data_yrs
     if(output_days > 0)then
@@ -175,21 +182,29 @@ module BiomeE_mod
 
 #ifdef HistCO2
     real    :: dtCO2(SC_Yrs) ! CO2 increases for future CO2
-    integer :: hist_yrs, spin_yrs, i0_hist
+    integer :: i0_hist      ! index of CO2 at the year of CO2_yr0
     integer :: i_hist, i_Sc ! indexes for historical and future CO2 concentration arrays
-
-    ! Spin-up years and historical CO2 years
-    hist_yrs = Max(CO2_yr1 - CO2_yr0 + 1, 1)
-    spin_yrs = totyears - hist_yrs - post_yrs
+    integer :: i_Sc0         ! scenario index of the first post year
+    real    :: CO2_base      ! CO2 of the last historical year, baseline of dtCO2
 
     ! Initial CO2_Hist index
-    i0_hist = Max(CO2_yr0 - 1700, 0) + 1
+    i0_hist = Max(CO2_yr0 - 1699, 1)
     i_hist  = i0_hist
-    i_Sc    = 0
+    ! Scenario index of the first post year (CO2_yr1+1); CO2_Future(i) is year 2020+i
+    i_Sc0 = Min(Max(CO2_yr1 + 1 - 2020, 1), SC_Yrs)
+    i_Sc  = i_Sc0
 
-    ! CO2 increase rate relative to CO2_yr0, for scaling the increase rate
+    ! CO2 increase of the future scenario relative to the last historical year (CO2_yr1),
+    ! for scaling the increase (CO2_mp). The first post year has i_Sc = i_Sc0, so the
+    ! increase starts from zero after the historical period.
+    ! CO2_Hist(i) is year 1699+i, CO2_Future(i) is year 2020+i
+    if(CO2_yr1 >= 2021)then
+      CO2_base = CO2_Future(Min(CO2_yr1 - 2020, SC_Yrs))
+    else
+      CO2_base = CO2_Hist(Max(CO2_yr1 - 1699, 1))
+    endif
     do i = 1, SC_Yrs
-      dtCO2(i) = CO2_Future(i) - CO2_Hist(2021-1700) ! CO2 scenario starts from year 2021
+      dtCO2(i) = CO2_Future(i) - CO2_base
     enddo
 #endif
 
@@ -322,12 +337,11 @@ module BiomeE_mod
         n_yr = n_yr + 1
 
 #ifdef HistCO2
-        ! CO2 concentration for this year
-        !write(*,*)'i_hist, CO2Yrs, spin_yrs, CO2_mp',i_hist, CO2Yrs, spin_yrs, CO2_mp
-        !write(*,*)'Used CO2 concentration:',climateData%CO2
         ! Next Year's i_hist and i_SC
-        if(n_yr > spin_yrs .and. n_yr <= spin_yrs+hist_yrs) i_hist = Min(i_hist + 1, CO2Yrs)
-        if(n_yr > spin_yrs + hist_yrs) i_Sc = min(i_Sc + 1, SC_Yrs)
+        ! The first historical year (n_yr = spin_yrs+1) uses CO2_yr0, so advance from the second year
+        if(n_yr > spin_yrs+1 .and. n_yr <= spin_yrs+hist_yrs) i_hist = Min(i_hist + 1, CO2Yrs)
+        ! The first post year (n_yr = spin_yrs+hist_yrs+1) uses i_Sc0, so advance from the second
+        if(n_yr > spin_yrs + hist_yrs + 1) i_Sc = min(i_Sc + 1, SC_Yrs)
 #endif
 
 #ifdef DroughtMIP

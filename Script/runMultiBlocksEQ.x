@@ -48,8 +48,10 @@ rm -f *.mod
 
 # ----------------- Test settings ---------------------------
 TestID='HighFire'
-runTag=$TestID'_EQ1901' #'N2gCO2_2025' #'N3gWmu0Low' #'BaseN2gThnG' #'GrassThn'
-fp1='./para_files/parameters_GlobalBlockEQ.nml'
+CO2ID='TD2025' # 'EQ1901'
+runTag=$TestID'_'$CO2ID #'N2gCO2_2025' #'N3gWmu0Low' #'BaseN2gThnG' #'GrassThn'
+#fp1='./para_files/parameters_GlobalBlockEQ.nml'
+fp1='./para_files/parameters_GlobalBlockCO2Trend.nml'
 GridRS='1' # Grid resolution, 1 for grid by grid (1x1), 2 for skipping one for each lon and lat (2x2)
 
 echo "Test ID: " $TestID
