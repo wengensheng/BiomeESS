@@ -1690,7 +1690,7 @@ subroutine vegn_fire (vegn)
   !  r_BK0: shape parameter, for bark resistance to fires, 120 --> 0.006 m of bark 0.5 survival
 
   ! ------- 1st: Environmental risk ------------
-  if(Do_FixedFrisk) then
+  if(Do_FixedFireR) then
     Frisk = EnvF0 ! Fixed environment risk
   else
     P_ET = vegn%annualPrcp / max(1.0e-6, vegn%annualPET)
@@ -1830,11 +1830,11 @@ subroutine vegn_fire (vegn)
   vegn%Frisk = Frisk
   vegn%Pfire = P_Ign
 
-#ifdef ScreenOutput
-  write(*, '(A, L2, 4(F6.3,","))') "Fire ON, S_fireG, S_fireW, TreeCA, GrassCA: ", &
-        Fire_ON, s_fireG, s_fireW, vegn%TreeCA, vegn%GrassCA
+  if (Do_ScreenWrite) then
+    write(*, '(A, L2, 4(F6.3,","))') "Fire ON, S_fireG, S_fireW, TreeCA, GrassCA: ", &
+          Fire_ON, s_fireG, s_fireW, vegn%TreeCA, vegn%GrassCA
+  endif
 
-#endif
 end subroutine vegn_fire
 
 !========================================================================
@@ -1901,9 +1901,9 @@ subroutine vegn_harvest (vegn)
       vegn%HarvYrs = 0
     endif
   endif
-#ifdef ScreenOutput
-  write(*,*)'Hv_yr,Hv_C, Hv_N',vegn%HarvYrs,vegn%HarvestC,vegn%HarvestN
-#endif
+  if (Do_ScreenWrite) then
+    write(*,*)'Hv_yr,Hv_C, Hv_N',vegn%HarvYrs,vegn%HarvestC,vegn%HarvestN
+  endif
 end subroutine vegn_harvest
 
 !========================================================================
@@ -2800,9 +2800,8 @@ end subroutine vegn_mergecohorts
 
 ! ============================================================================
 ! Remove low density cohorts, seperated from vegn_mergecohorts, Weng, 2014-07-22
-! If MergeLowDenCohorts is True, this routine only remove zero density
-! cohorts and the low density cohorts that have no other cohorts with the
-! same PFT in a layer. Weng, 06/25/2025
+! This routine only remove zero density cohorts and the low density cohorts 
+! that have no other cohorts with the same PFT in a layer. Weng, 06/25/2025
 
 subroutine vegn_Remove_empty_cc(vegn)
   implicit none
@@ -3149,47 +3148,27 @@ function Mergeable_cohorts(c1, c2) result(is_mergeable)
   type(cohort_type), intent(in) :: c1, c2
 
   logical :: is_mergeable
-  logical :: sameSpecies, sameLayer, sameSize, sameSizeTree, sameSizeGrass
-  logical :: LowDensity, Not_ZeroDensity
-  real    :: ddbh, rel_ddbh
+  logical :: sameSpecies, sameLayer, sameSize
+  logical :: Sparse, NotEmpty, MergeAge
+  real    :: ddbh !, age0
 
-  LowDensity = .False. ! Default
+  ! First check: same species
+  sameSpecies  = (c1%species == c2%species)
+  if (.not. sameSpecies) then
+    is_mergeable = .False.
+  else ! ---- Same species mergeable criteria: ------
+    ddbh     = abs(c1%DBH - c2%DBH)
+    !age0     = merge(ResetAge, 3.0*ResetAge, spdata(c1%species)%lifeform == 0) ! grass: keep 1st-year seedlings; woody: keep < 3 yr
+    sameSize = ((ddbh/(c2%DBH + zero_thld)) < diff_S0) .or. (ddbh < 0.001)
+    sameLayer= (c1%layer == c2%layer) .or. &
+      ((spdata(c1%species)%lifeform == 0) .and. (c1%layer>1 .and. c2%layer>1))
+    NotEmpty = (c1%nindivs > zero_thld)  .and. (c2%nindivs > zero_thld)
+    Sparse   = (c1%nindivs < min_nindivs) .or. (c2%nindivs < min_nindivs)
+    MergeAge = (c1%age > ResetAge) .and. (c2%age > ResetAge)
 
-  ! Mergeable criteria:
-  Not_ZeroDensity = (c1%nindivs > zero_thld) .and. (c2%nindivs > zero_thld)
-  sameSpecies     = (c1%species == c2%species)
-
-  sameLayer = (c1%layer == c2%layer) .or. &
-              ((spdata(c1%species)%lifeform == 0) .and. &
-               (spdata(c2%species)%lifeform == 0) .and. &
-               (c1%layer > 1 .and. c2%layer > 1))
-
-  ddbh = abs(c1%DBH - c2%DBH)
-
-  ! IMPORTANT: Avoid division by zero AND avoid relying on short-circuit .OR.
-  sameSizeTree = .False.
-  if ((spdata(c1%species)%lifeform > 0) .and. (spdata(c2%species)%lifeform > 0)) then
-    if (c2%DBH > zero_thld) then
-      rel_ddbh     = ddbh / c2%DBH
-      sameSizeTree = (rel_ddbh < diff_S0) .or. (ddbh < 0.001)
-    else
-      sameSizeTree = (ddbh < 0.001)
-    endif
+    is_mergeable = sameLayer .and. NotEmpty .and. &
+                 ((MergeAge .and. sameSize) .or. Sparse)
   endif
-
-  sameSizeGrass = (spdata(c1%species)%lifeform == 0) .and. &
-                  (spdata(c2%species)%lifeform == 0) .and. &
-                  (abs(c1%DBH - c2%DBH) < zero_thld)  ! it'll be always true for grasses
-
-  sameSize = sameSizeTree .or. sameSizeGrass
-
-  if (MergeLowDenCohorts) then
-    LowDensity = (c1%nindivs < min_nindivs) .or. (c2%nindivs < min_nindivs)
-  endif
-
-  is_mergeable = sameSpecies .and. sameLayer      &
-                 .and. Not_ZeroDensity            &
-                 .and. (sameSize .or. LowDensity)
 
 end function Mergeable_cohorts
 

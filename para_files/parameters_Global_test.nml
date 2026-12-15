@@ -32,6 +32,7 @@ do_RecoverSP    = .True.  ! .False. !
 do_restart_write = .True. ! .False.,
 do_restart_read  = .False.,
 restart_file     = './output/BiomeE_restart.bin'
+Do_ZipOutputs   = .True.   ! .False. ! Zip output files
 /
 
 &soil_data_nml

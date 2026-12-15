@@ -5,6 +5,7 @@ input_path = './input/',
 output_path= 'TargetDir/',
 runID       = 'ESSPT_', ! Output file name
 climfile    = 'KNZ_amb.csv' ! 'ORNL_forcing.txt' ! 'BCI_forcing.csv' !
+Do_ZipOutputs   = .True.   ! .False. ! Zip output files
 /
 
 ! Total grids are 56395 when Lat 61~320 and Lon 1~720

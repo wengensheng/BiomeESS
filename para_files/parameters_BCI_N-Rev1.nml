@@ -93,4 +93,5 @@ do_fire         = .False. ! .True.
 do_RecoverSP    = .True.
 do_VariedWTC0   = .True. ! .False. !
 do_VariedKx     = .True. ! .False. !
+Do_ZipOutputs   = .True.   ! .False. ! Zip output files
 /

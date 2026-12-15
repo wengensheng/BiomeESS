@@ -104,6 +104,7 @@ do_RecoverSP    = .False. ! .True.  !
 do_VariedWTC0   = .True.  ! .False. !
 do_VariedKx     = .True.  ! .False. !
 do_harvest      = .True.  !.False. !
+do_ScreenWrite  = .True.  ! .False. ! Screen output
 ! --- For HistCO2
 CO2_yr0  = 1991,   ! CO2 history start year, Minimum 1700
 CO2_yr1  = 2020,   ! CO2 history end year, Maximum 2025

@@ -90,7 +90,7 @@ outputdaily     = .False. ! .True.  !
 Do_ClosedN_run  = .False. ! .True.  !
 Do_DroughtMu    = .False. ! .True.  !
 Do_Fire         = .True.  ! .False. !
-Do_FixedFrisk   = .False. !
+Do_FixedFireR   = .False. !
 Do_FixedFireS   = .False. ! .True.  !
 do_RecoverSP    = .True.  ! .False. !
 /

@@ -27,8 +27,6 @@ CPPFLAGS+=' -DUse_6hourlyData'
 #CPPFLAGS+=' -DZippedNCfiles'
 #CPPFLAGS+=' -DHydro_test'
 #CPPFLAGS+=' -DSingleTreeTest'
-#CPPFLAGS+=' -DScreenOutput'
-CPPFLAGS+=' -DZip_outputs'
 CPPFLAGS+=' -DHistCO2'
 
 NETCDFFLAG='-I/usr/local/include -L/usr/local/lib -lnetcdff'

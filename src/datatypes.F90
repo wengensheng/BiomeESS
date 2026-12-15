@@ -1028,11 +1028,12 @@ module datatypes
   end type grid_initial_type
 
   ! Model mechanisms setting
+  logical  :: Do_ScreenWrite      = .False. ! Screen output
+  logical  :: Do_ZipOutputs       = .False. ! Zip output files at the end of each run
   logical  :: Do_DroughtMu        = .True.  ! Drought-induced mortality, Lichstein (2024)
-  logical  :: MergeLowDenCohorts  = .True.  ! Merge low density cohorts to their closest ones
   logical  :: Do_RecoverSP        = .False. ! Species recovery from initial conditions
   logical  :: Do_Fire             = .False. ! Allow fire disturbances
-  logical  :: Do_FixedFrisk       = .False. ! Fixed fire risk (regardless of climatic condtions)
+  logical  :: Do_FixedFireR       = .False. ! Fixed fire risk (regardless of climatic condtions)
   logical  :: Do_FixedFireS       = .True.  ! Fixed fire severity for woody plants in canopy fires
   logical  :: Do_ClosedN_run      = .True.  ! Nitrogen input and output are zero
   logical  :: Do_VariedKx         = .True.  ! trunk new xylem has the same kx or not
@@ -1159,9 +1160,9 @@ module datatypes
   do_restart_write, do_restart_read, restart_file,             &
   restart_rpath, restart_wpath,                                &
   ! Model components
-  MergeLowDenCohorts, Do_DroughtMu, Do_RecoverSP, FreqY0,      &
+  Do_ScreenWrite, Do_ZipOutputs, Do_DroughtMu, Do_RecoverSP, FreqY0, &
   Do_ClosedN_run, Do_VariedKx, Do_variedWTC0, Do_mu0_F_WDen,   &
-  Do_Fire, Do_FixedFrisk, Do_FixedFireS, Do_CH4, Do_Harvest,   &
+  Do_Fire, Do_FixedFireR, Do_FixedFireS, Do_CH4, Do_Harvest,   &
   ! Specific test
   siteLAT,Scefile,yr_ResetVeg,yr_Baseline,           &
   PaleoPfile, PaleoTfile, iDraw

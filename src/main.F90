@@ -144,9 +144,7 @@ program BiomeE
     ! ------- Run model -----------
     call BiomeE_main()
 
-#ifdef Zip_outputs
-    call zip_output_files()
-#endif
+    if (Do_ZipOutputs) call zip_output_files()
     ! ---------- Time stamp -------------
     call cpu_time(end_time)
     elapsed_time = end_time - last_time
@@ -161,16 +159,13 @@ program BiomeE
   call Release_grid_memory()
 
 #else
-
   ! ---------- Single site run with csv/txt forcing data input ----------
   call model_para_init(fnml) ! Read in PFT & soil parameters from namelists
   call setup_forcingdata(climfile)
   call setup_output_files()
   call BiomeE_main()
 
-#ifdef Zip_outputs
-    call zip_output_files()
-#endif
+    if (Do_ZipOutputs) call zip_output_files()
 
 #endif
 

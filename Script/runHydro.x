@@ -22,7 +22,6 @@ CPPFLAGS=''
 #CPPFLAGS+=' -DDO_ANIMAL'
 #CPPFLAGS+=' -DSingleTreeTest'
 #CPPFLAGS+=' -DHistCO2'
-CPPFLAGS+=' -DScreenOutput'
 
 echo $FSRCS
 

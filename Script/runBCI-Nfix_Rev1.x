@@ -18,7 +18,6 @@ FSRCS="src/datatypes.F90 \
        src/main.F90"
 
 CPPFLAGS=''
-CPPFLAGS+=' -DZip_outputs'
 #CPPFLAGS+=' -DScreenOutput'
 #CPPFLAGS+=' -DFixedFireRisk'
 #CPPFLAGS+=" -DHydro_test"

@@ -20,7 +20,6 @@ FSRCS="src/datatypes.F90 \
 CPPFLAGS=''
 CPPFLAGS+=' -DGlobalRun'
 CPPFLAGS+=' -DDO_Climate_VEG'
-CPPFLAGS+=' -DZip_outputs'
 CPPFLAGS+=' -DZippedNCfiles'
 #CPPFLAGS+=' -DUse_GridCellData'
 #CPPFLAGS+=' -DWIEMIP_setting'

@@ -308,8 +308,8 @@ module io_mod
       climateData(i)%rain      = input_data(1,i)       ! kgH2O m-2 s-1
       climateData(i)%windU     = input_data(11,i)      ! wind velocity (m s-1)
       climateData(i)%P_air     = input_data(19,i)      ! pa
-      climateData(i)%CO2       = input_data(21,i) !ppm
-      climateData(i)%eCO2      = input_data(22,i) !ppm
+      climateData(i)%CO2       = input_data(21,i)      ! ppm
+      climateData(i)%eCO2      = input_data(22,i)      ! ppm
 #else
       climateData(i)%PAR       = input_data(1,i)       ! umol/m2/s
       climateData(i)%radiation = input_data(2,i)       ! W/m2
@@ -319,7 +319,7 @@ module io_mod
       climateData(i)%rain      = input_data(6,i)/(step_hour * 3600)! ! kgH2O m-2 s-1
       climateData(i)%windU     = input_data(7,i)        ! wind velocity (m s-1)
       climateData(i)%P_air     = input_data(8,i)        ! pa
-      climateData(i)%CO2       = input_data(9,i)        !ppm
+      climateData(i)%CO2       = input_data(9,i)        ! ppm
 #endif
       climateData(i)%soilwater = 0.8                    ! soil moisture, vol/vol
       climateData(i)%N_input   = N_input                ! kgN m-2 yr-1
@@ -935,12 +935,12 @@ module io_mod
       cc => vegn%cohorts(i)
       vegn%LAImax = vegn%LAImax + cc%Aleafmax * cc%nindivs
     enddo
-#ifdef ScreenOutput
-    write(*,'(2(I6,","),3(F9.3,","))')iyears,vegn%n_cohorts
-    write(*,'(3(a4,","),30(a9,","))')'cc','PFT','L',      &
-    'n','f_CA','dD','DBH','NSC','Atrunk','Asap','Ktree', &
-    'GPP','mu','W_scale','treeHU','treeW0'
-#endif
+    if (Do_ScreenWrite) then
+      write(*,'(2(I6,","),3(F9.3,","))')iyears,vegn%n_cohorts
+      write(*,'(3(a4,","),30(a9,","))')'cc','PFT','L',      &
+      'n','f_CA','dD','DBH','NSC','Atrunk','Asap','Ktree',  &
+      'GPP','mu','W_scale','treeHU','treeW0'
+    endif
     ! Cohotrs ouput
     iyr_out = iyears-yr_ResetVeg+30
     do i = 1, vegn%n_cohorts
@@ -1014,21 +1014,18 @@ module io_mod
         call append_annual_line(fno5, line)
 
 #endif
-
-#ifdef ScreenOutput
-        ! Screen output
-        write(*,'(3(I4,","),1(F9.1,","),10(F9.3,","),10(F9.1,","))') &
-        i,cc%species,cc%layer, &
-        cc%nindivs*10000,cc%layerfrac,dDBH,cc%dbh,cc%nsc, &
-        cc%Atrunk,cc%Asap,cc%Ktrunk,cc%annualGPP,cc%mu,   &
-        cc%w_scale,cc%treeHU,cc%treeW0
-#endif
-
+        if (Do_ScreenWrite) then
+          ! Screen output
+          write(*,'(3(I4,","),1(F9.1,","),10(F9.3,","),10(F9.1,","))') &
+          i,cc%species,cc%layer, &
+          cc%nindivs*10000,cc%layerfrac,dDBH,cc%dbh,cc%nsc, &
+          cc%Atrunk,cc%Asap,cc%Ktrunk,cc%annualGPP,cc%mu,   &
+          cc%w_scale,cc%treeHU,cc%treeW0
+        endif
       end associate
     enddo
 
     ! tile pools output
-
     if(iyr_out > 0) then
       call vegn_sum_tile(vegn)
       plantC = vegn%NSC + sum(vegn%OrganC(:))
@@ -1110,13 +1107,13 @@ module io_mod
           ac%mu_starve,      ac%deaths
         call append_annual_line(fno7, line)
 
-#ifdef ScreenOutput
-        write(*,'(A,I3,A,I2,2(A,ES11.3),2(A,ES11.3))') &
+        if (Do_ScreenWrite) then
+          write(*,'(A,I3,A,I2,2(A,ES11.3),2(A,ES11.3))') &
           '  AFT cohort', i, '  AFT=', ac%aft,         &
           '  nindivs=', ac%nindivs, '  age=', ac%age,  &
           '  PlantIntake=', ac%annualIntakePlant,      &
           '  PreyIntake=', ac%annualIntakePrey
-#endif
+        endif
 
         ! Reset annual accumulators
         ac%annualIntakePlant = 0.0
