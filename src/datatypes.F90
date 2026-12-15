@@ -1136,10 +1136,10 @@ module datatypes
   type(soil_pars_type), save :: soilpars(n_dim_soil_types) ! Soil hydraulics parameters
 
   ! ------------- Global run model setting name list ------------
-  namelist /global_setting_nml/ WriteCell6H, WriteForcing,    &
-  ncfilepath, veg_path, Ndp_path, fpath_1H, fpath_6H,         &
-  ncversion, veg_file, LUC_file, GridListFile, FarmListFile,  &
-  grid_No1, grid_No2, yr_start, yr_end, LC_year0,             &
+  namelist /global_setting_nml/ WriteCell6H, WriteForcing,     &
+  ncfilepath, veg_path, Ndp_path, fpath_1H, fpath_6H,          &
+  ncversion, veg_file, LUC_file, GridListFile, FarmListFile,   &
+  grid_No1, grid_No2, yr_start, yr_end, LC_year0,              &
   LowerLon, UpperLon, LowerLat, UpperLat, StepLatLon
 
   ! ------------- Model initialization name list ------------
@@ -1153,61 +1153,61 @@ module datatypes
   MI0DeSB, MI0C3C4, TcrTREE, TcrC3C4,                          &
   ! Model run controls
   runID, input_path, output_path, climfile, outputhourly,      &
-  outputdaily, output_days,                                    &
+  outputdaily, output_days,Do_ScreenWrite, Do_ZipOutputs,      &
   model_run_years, spin_yrs, post_yrs, CO2_yr0, CO2_yr1,       &
   Sc_prcp, Sc_dT, CO2Tag, fixedCO2, CO2_c, dCO2, CO2_mp,       &
   ! Checkpoint / restart
   do_restart_write, do_restart_read, restart_file,             &
   restart_rpath, restart_wpath,                                &
   ! Model components
-  Do_ScreenWrite, Do_ZipOutputs, Do_DroughtMu, Do_RecoverSP, FreqY0, &
-  Do_ClosedN_run, Do_VariedKx, Do_variedWTC0, Do_mu0_F_WDen,   &
+  Do_ClosedN_run, Do_DroughtMu, Do_RecoverSP, FreqY0,          &
   Do_Fire, Do_FixedFireR, Do_FixedFireS, Do_CH4, Do_Harvest,   &
+  Do_VariedKx, Do_variedWTC0, Do_mu0_F_WDen,                   &
   ! Specific test
-  siteLAT,Scefile,yr_ResetVeg,yr_Baseline,           &
+  siteLAT,Scefile,yr_ResetVeg,yr_Baseline,                     &
   PaleoPfile, PaleoTfile, iDraw
 
-  ! ---------- Soil hydraulic and heat parameter name list ---------
-  namelist /soil_data_nml/ soiltype, thksl, GMD,GSD,           &
+  ! -------- Soil hydraulic and heat parameter name list -------
+  namelist /soil_data_nml/ soiltype, thksl, GMD, GSD,          &
       vwc_sat, k_sat_ref, psi_sat_ref, chb, alphaSoil,         &
       heat_capacity_dry, WaterLeakRate
 
   ! --------- Vegetation parameter name list ---------
-  namelist /vegn_parameters_nml/  diff_S0,                      &
-  pt, phenotype, lifeform, f_taper,f_cGap,                      &
-  alphaHT,alphaCA,alphaBM,thetaHT,thetaCA,thetaBM,              &
+  namelist /vegn_parameters_nml/  diff_S0,                     &
+  pt, phenotype, lifeform, f_taper,f_cGap,                     &
+  alphaHT,alphaCA,alphaBM,thetaHT,thetaCA,thetaBM,             &
   ! Leaf
-  LMA,LAImax,Vmax,m_cond,ps_wet,c_LLS,CO2_ref,k_Vm,leaf_size,   &
+  LMA,LAImax,Vmax,m_cond,ps_wet,c_LLS,CO2_ref,k_Vm,leaf_size,  &
   ! Wood and root
-  rho_wood,rho_FR,root_r,root_zeta,root_perm, Kw_root,          &
-  rho_N_up0, TotFR0,                                            &
+  rho_wood,rho_FR,root_r,root_zeta,root_perm, Kw_root,         &
+  rho_N_up0, TotFR0,                                           &
   ! Growth, respiration, and nitrogen fixation
-  f_respG, LFR_rate, fLFR_max, phiRL, phiCSA,                   &
-  fNCmax, tauNSC, retransN, f_N_add,                            &
-  transT, l_fract, gamma_L, gamma_LN, gamma_SW, gamma_FR,       &
-  R0_Nfix, S_facuN, C0_Nfix, C0_Nfacu, f_NfixM,                 &
+  f_respG, LFR_rate, fLFR_max, phiRL, phiCSA,                  &
+  fNCmax, tauNSC, retransN, f_N_add,                           &
+  transT, l_fract, gamma_L, gamma_LN, gamma_SW, gamma_FR,      &
+  R0_Nfix, S_facuN, C0_Nfix, C0_Nfacu, f_NfixM,                &
   ! Grass-specific setting
-  ResetAge, MaxGrassLyr, MaxGrassCA, f_cover, m_rhizome,        &
+  ResetAge, MaxGrassLyr, MaxGrassCA, f_cover, m_rhizome,       &
   ! Phenology
-  Tc0_OFF, Tc0_ON, T0_chill, betaON, betaOFF, AWD_crit,         &
-  Days_thld, cold_thld, N0_GD,                                  &
-  gdd_crit, T0_gdd, gdd_par1, gdd_par2, gdd_par3,               &
+  Tc0_OFF, Tc0_ON, T0_chill, betaON, betaOFF, AWD_crit,        &
+  Days_thld, cold_thld, N0_GD,                                 &
+  gdd_crit, T0_gdd, gdd_par1, gdd_par2, gdd_par3,              &
   ! Reproduction and Mortality
-  AgeRepro,v_seed,s0_plant,prob_g,prob_e,                       &
-  mu0_topL,D0mu,A_un,A_sd,B_sd,A_DBH,B_DBH,s_hu,W_mu0,          &
+  AgeRepro,v_seed,s0_plant,prob_g,prob_e,                      &
+  mu0_topL,D0mu,A_un,A_sd,B_sd,A_DBH,B_DBH,s_hu,W_mu0,         &
   ! Tisue C/N ratios
-  LNbase, CN0leafST, CNleaf0, CNwood0, CNroot0, CNseed0,        &
+  LNbase, CN0leafST, CNleaf0, CNwood0, CNroot0, CNseed0,       &
   ! Plant hydraulics
-  WTC0_WD,kx0_WD,psi0_WD,p50_WD,ths0_WD,fsup0_WD,CR0_LF,CR0_WD, &
-  TK0_leaf,kx0, WTC0, psi0_LF,psi0_osm,r_DF,m0_WTC,m0_kx,       &
-  fplc0_WD,A_plc0_WD,f_plc,plc_crit,                            &
+  WTC0_WD, kx0_WD, psi0_WD, p50_WD, ths0_WD, fsup0_WD,         &
+  CR0_LF, CR0_WD, TK0_leaf, kx0, WTC0, psi0_LF, psi0_osm,      &
+  m0_WTC, m0_kx, fplc0_WD, A_plc0_WD, f_plc, plc_crit, r_DF,   &
   ! Soil BGC
-  K0SOM,CUEmax0,fsc_fine,fsc_wood,f_M2SOM,                      &
-  K_DeNitr, rho_SON, fDON, etaN, fdsvN,                         &
-  CH4_alpha, CH4_beta_ox, CH4_wfps0, CH4_wfps1,                 &
+  K0SOM, CUEmax0, fsc_fine, fsc_wood, f_M2SOM,                 &
+  K_DeNitr, rho_SON, fDON, etaN, fdsvN,                        &
+  CH4_alpha, CH4_beta_ox, CH4_wfps0, CH4_wfps1,                &
   ! Fire model parameters, updated 11/25/2025
-  EnvF0,MI0Fire,FSBM0,A_MI,f_bk,r_BK0,IgniteP,mu0fire,s0_max,   &
-  f_burnedWD, f_burnedSL, f_burnedML,                           &
+  EnvF0, MI0Fire, FSBM0, A_MI, f_bk, r_BK0, IgniteP, mu0fire,  &
+  s0_max, f_burnedWD, f_burnedSL, f_burnedML,                  &
   ! Harvest parameters
   HV_freq, HV_minD, HV_frac,f_HV_BM
 
