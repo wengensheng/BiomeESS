@@ -106,7 +106,7 @@ def read_yearly_csv(fname_gz, ncols):
 # 'eCO2' # 'N2g1123' #  'N3g1121' # 'N3gLowNfx' # 'N3gTr10' # 'Ndps3g'
 # 'N4g1128' #  'Warming2C' # '0.5LonLat_N2g1125'
 # 'N2gCO2_2025' # 'N2gCO21901' # 'N2gLowNout' 
-expID = 'HighFire'+'_EQ1901' # 'DryLand_EQ1901' # 'DBEN_EQ1901' 
+expID = 'HighFire'+'_TD2025' #'_EQ1901' # 'DryLand_EQ1901' # 'DBEN_EQ1901' 
 # 'BaseN2gThnG' # 'N3gWmu0Low' # 'TmIgnN3g' # 'MI0Fr2N3g' 
 #Resolution = 1 #Grids selected
 # /media/eweng/HD2/weng/GlobalESSPFTs/Simulations/N2gCO21901/Run_N2gCO21901
