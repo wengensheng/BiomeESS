@@ -293,7 +293,7 @@ contains
 #endif
 
     ! Hack for closedN setting
-    if(do_closedN_run) then
+    if(Do_N_Closed) then
       K_DeNitr  = 0.0 ! rate of a year, 2.5
       rho_SON   = 0.0 ! organic nitrogen release rate
       etaN      = 0.0 ! Nitrogen loss rate with runoff

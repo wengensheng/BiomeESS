@@ -24,7 +24,7 @@ rho_SON    = 0.0,  ! organic nitrogen release rate
 etaN       = 0.01, ! Nitrogen loss rate with runoff (mm/step)
 f_M2SOM    = 0.8,  ! fraction of microbes to litter
 diff_S0    = 0.16, ! critical difference for merging of two cohorts
-c_LLS      = 28.5714, ! yr/(kg C m-2), 1/LMAs, ! leafLS = c_LLS * LMA, when LMAs = 0.035., leafLS = 1.0
+c_LLS      = 28.5714, ! yr/(kg C m-2), leafLS = c_LLS * LMA (leafLS = 1.0 at LMA = 0.035) 
 MI0Fire    = 0.33, ! 0.25, ! 0.20, ! 0.33, ! 0.5, ! when P/ET = MI0Fire, Frisk = 0.5; High for high fire probability at given P
 MaxGrassCA = 1.05,   ! Maximum grass crown area
 FSBM0      = 0.08,   ! 0.15, ! 0.2, ! 0.4, kgC m-2, for grass fire severity
@@ -33,24 +33,24 @@ m_rhizome  = 2.0,    ! Double rhizome NSC for grass seedlings
 r_BK0      = 120.0,  ! 150.0, Woody plant's resistence to fire at given bark thickness (0, infinite), more close to zero more sensitive
 EnvF0      = 0.25,   ! Climate fire risk per year, when Do_FixedFrisk == .True.
 
-! Set PFT 6 (Nfx)  back to evergreen (LMA=0.12), LNbase 0.8E-3, Weng, 11-06-2025
+! Keep PFT 6 (Nfx) as deciduous (LMA=0.03), LNbase 1.2E-3, Weng, 12-24-2026
 ! species   0:C4G,  1:C3G,  2:TrE,  3:TrD,  4:TmE,  5:TmD,  6:Nfx,  7:DeS
 pt        = 1,      0,      0,      0,      0,      0,      0,      0,      ! 0 for C3, 1 for C4
 phenotype = 0,      0,      1,      0,      1,      0,      0,      0,      ! 0: Deciduous, 1: evergreen
 lifeform  = 0,      0,      1,      1,      1,      1,      1,      1,      ! life form of PFTs: 0 for grasses, 1 for trees
 s0_plant  = 0.005,  0.005,  0.02,   0.02,   0.02,   0.02,   0.02,   0.01,   ! kgC, initial seedling size
-LAImax    = 2.5,    2.5,    4.5,    4.5,    3.5,    3.5,    3.0,    2.0,    ! maximum LAI for a tree
-LMA       = 0.025,  0.02,   0.05,   0.025,  0.14,   0.02,   0.02,   0.03,   ! leaf mass per unit area, kg C/m2
-LNbase    = 1.0E-3, 1.0E-3, 1.2E-3, 1.2E-3, 1.0E-3, 1.2E-3, 1.0E-3, 1.0E-3, ! functional nitrogen per unit leaf area, kg N/m2, 1.1E-3 for Acer, 1.5E-3 for Populus
+LAImax    = 2.5,    2.5,    3.7,    4.0,    3.5,    3.5,    3.5,    2.0,    ! maximum LAI for a tree
+LMA       = 0.025,  0.02,   0.05,   0.03,   0.14,   0.02,   0.03,   0.03,   ! leaf mass per unit area, kg C/m2
+LNbase    = 1.0E-3, 1.0E-3, 1.2E-3, 1.2E-3, 1.0E-3, 1.2E-3, 1.2E-3, 1.0E-3, ! functional nitrogen per unit leaf area, kg N/m2, 1.1E-3 for Acer, 1.5E-3 for Populus
 alphaHT   = 30.,    30.,    36.,    36.,    36.,    36.,    36.,    18.,    ! Height parameter
 alphaCA   = 120.,   120.,   150.,   150.,   150.,   150.,   150.,   180.,   ! Crown area
 phiRL     = 3.0,    3.0,    1.5,    1.5,    1.2,    1.2,    1.8,    1.5,    ! ratio of fine root area to leaf area
 tauNSC    = 2.0,    2.0,    1.5,    1.5,    1.5,    1.5,    1.5,    2.0,    ! NSC residence time,years
 fNCmax    = 4.0,    4.0,    3.0,    3.0,    3.0,    3.0,    3.0,    3.0,    ! multiplier for NSC and NSN
 m_cond    = 7.0,    9.0,    9.0,    9.0,    9.0,    9.0,    9.0,    9.0,    ! 7.0 !
-rho_wood  = 90.,    90.,    320.,   320.,   330.,   350.,   280.,   500.,   ! kgC m-3
+rho_wood  = 90.,    90.,    320.,   320.,   330.,   350.,   350.,   500.,   ! kgC m-3
 mu0_topL  = .02,    .02,    .025,   .025,   .02,    .015,   .06,    .01,    ! 0.01 ! yearly ! 0.012 for Acer, 0.0274 for Populus
-D0mu      = 0.0,    0.0,    0.8,    0.8,    1.2,    1.2,    0.4,    0.25,   ! m, Mortality curve parameter
+D0mu      = 0.0,    0.0,    0.8,    0.8,    1.2,    1.2,    0.8,    0.25,   ! m, Mortality curve parameter
 A_sd      = 0.0,    0.0,    8.0,    8.0,    8.0,    8.0,    8.0,    2.0,    ! Max multiplier for seedling mortality
 B_sd      = -60.,   -60.,   -25.,   -25.,   -25.,   -25.,   -25.,   -40.,   ! Mortality sensitivity for seedlings
 A_DBH     = 4.0,    4.0,    4.0,    4.0,    4.0,    4.0,    4.0,    4.0,    ! Max multiplier for DBH-based mortality
@@ -123,10 +123,10 @@ Sc_dT       = 0.0, ! degree C
 CO2_c       = 370.0, ! 570.0, ! ppm, The year of 2000
 model_run_years = RunYears, ! Set by the run script (EQ: spin-up length, TD: CO2 history length)
 ! --- For HistCO2
-spin_yrs = 0,         ! No CO2 spin-up years before the history (spin-up comes from the restart files)
+spin_yrs = 0,        ! No CO2 spin-up years before the history (spin-up comes from the restart files)
 CO2_yr0  = CO2Yr0,   ! CO2 history start year, Minimum 1700; set by the run script
 CO2_yr1  = CO2Yr1,   ! CO2 history end year, Maximum 2025; set by the run script
-post_yrs = PostYrs,   ! Model run after CO2 end year; set by the run script (must be a multiple of the forcing years)
+post_yrs = PostYrs,  ! Model run after CO2 end year; set by the run script (must be a multiple of the forcing years)
 CO2_mp   = 1.0,    ! CO2 increase rate multiplier
 CO2Tag   = 'aCO2', ! Use CO2_Future
 ! Checkpoint/restart
@@ -138,10 +138,10 @@ restart_rpath = 'DirRestartRead/', ! Spin-up restart directory (TD) ; set by the
 restart_wpath = 'DirRestart/',
 
 outputhourly    = .False., ! .True.
-outputdaily     = .False., ! .True.,  !
-do_closedN_run  = .False., ! .True.  !
+outputdaily     = .False., ! .True., !
+Do_N_Closed     = .False., ! .True.  !
 do_fire         = .True.,  ! .False. !
 do_RecoverSP    = .True.,  ! .False. !
-Do_ScreenWrite  = .False.,  ! .True.  ! Screen output
+Do_ScreenWrite  = .False., ! .True.  ! Screen output
 Do_ZipOutputs   = .True.   ! .False. ! Zip output files
 /

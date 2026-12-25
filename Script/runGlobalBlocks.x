@@ -26,7 +26,7 @@ set -euo pipefail
 
 # ------------------------- Run mode and test ID ------------------------------
 RunMode="${1:-}"
-TestID="${2:-HighFire}"
+TestID="${2:-TestRun1}"
 DRYRUN="${DRYRUN:-0}"
 OVERWRITE="${OVERWRITE:-0}"
 if [ "$RunMode" != "EQ" ] && [ "$RunMode" != "TD" ]; then
@@ -49,7 +49,7 @@ EQ_ID='EQ1901'
 case "$RunMode" in
   EQ)
     CO2ID="$EQ_ID"
-    YrEnd=1930;   RunYears=900     # 30-yr forcing cycle, 900 years of spin-up
+    YrEnd=1930;   RunYears=1200     # 30-yr forcing cycle, 900 years of spin-up
     CO2Yr0=1901;  CO2Yr1=1901      # CO2 fixed at the 1901 level
     PostYrs=0
     RestartWrite='.True.';  RestartRead='.False.'
@@ -80,7 +80,7 @@ fi
 #! Total grids are 56395 when Lat 61~320 and Lon 1~720 at 0.5x0.5 grid
 START_VAL=1
 MAXGRID=57134
-MAXJOBS=12       # number of blocks AND max concurrent jobs (here they match)
+MAXJOBS=28     # number of blocks AND max concurrent jobs (here they match)
 
 N=$(( MAXGRID - START_VAL + 1 ))
 INCREMENT=$(( (N + MAXJOBS - 1) / MAXJOBS ))   # ceil(N/MAXJOBS)

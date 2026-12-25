@@ -1035,8 +1035,8 @@ module datatypes
   logical  :: Do_Fire             = .False. ! Allow fire disturbances
   logical  :: Do_FixedFireR       = .False. ! Fixed fire risk (regardless of climatic condtions)
   logical  :: Do_FixedFireS       = .True.  ! Fixed fire severity for woody plants in canopy fires
-  logical  :: Do_ClosedN_run      = .True.  ! Nitrogen input and output are zero
-  logical  :: Do_VariedKx         = .True.  ! trunk new xylem has the same kx or not
+  logical  :: Do_N_Closed         = .True.  ! Nitrogen input and output are zero
+  logical  :: Do_VariedKx         = .True.  ! Trunk new xylem has the same kx or not
   logical  :: Do_VariedWTC0       = .True.  ! WTC0 changes with trunk size
   logical  :: Do_mu0_F_WDen       = .False. ! mu0 as a function of wood density
   logical  :: Do_CH4              = .False. ! Methane emission modeling
@@ -1160,7 +1160,7 @@ module datatypes
   do_restart_write, do_restart_read, restart_file,             &
   restart_rpath, restart_wpath,                                &
   ! Model components
-  Do_ClosedN_run, Do_DroughtMu, Do_RecoverSP, FreqY0,          &
+  Do_N_Closed, Do_DroughtMu, Do_RecoverSP, FreqY0,             &
   Do_Fire, Do_FixedFireR, Do_FixedFireS, Do_CH4, Do_Harvest,   &
   Do_VariedKx, Do_variedWTC0, Do_mu0_F_WDen,                   &
   ! Specific test

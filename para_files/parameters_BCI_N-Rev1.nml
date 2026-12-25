@@ -88,7 +88,7 @@ model_run_years = 1600,
 
 outputhourly    = .False. ! .True.  !
 outputdaily     = .False. !.True.  !
-do_closedN_run  = .False. ! .True.  !
+Do_N_Closed     = .False. ! .True.  !
 do_fire         = .False. ! .True.
 do_RecoverSP    = .True.
 do_VariedWTC0   = .True. ! .False. !

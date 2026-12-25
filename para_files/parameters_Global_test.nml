@@ -25,7 +25,7 @@ CO2_c       = 370.0, ! ppm, The year of 2000
 model_run_years = 100,
 outputhourly    = .False. ! .True.
 outputdaily     = .True.   ! .False. !
-do_closedN_run  = .False. ! .True.  !
+Do_N_Closed     = .False. ! .True.  !
 do_fire         = .True.  ! .False. !
 do_RecoverSP    = .True.  ! .False. !
 ! Checkpoint/restart

@@ -262,7 +262,7 @@ restart_wpath = 'DirRestart/',
 
 outputhourly    = .False., ! .True.
 outputdaily     = .False., ! .True.,  !
-do_closedN_run  = .False., ! .True.  !
+Do_N_Closed     = .False., ! .True.  !
 do_fire         = .True.,  ! .False. !
 do_RecoverSP    = .True.   ! .False. !
 Do_ZipOutputs   = .True.   ! .False. ! Zip output files
